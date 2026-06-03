@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Monitoring Kantin</title>
+<title>Monitoring Kantin — Distributed Node System</title>
 <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
 
 <style>
@@ -15,6 +15,7 @@
   --text: #f0f2f8;
   --muted: #6b7280;
   --accent: #4f8ef7;
+  --accent2: #a78bfa;
 
   --sepi: #22c55e;
   --sepi-bg: rgba(34,197,94,0.08);
@@ -31,8 +32,13 @@
   --ramai-border: rgba(239,68,68,0.25);
   --ramai-glow: rgba(239,68,68,0.15);
 
-  --neutral-bg: rgba(79,142,247,0.08);
-  --neutral-border: rgba(79,142,247,0.2);
+  --node1: #4f8ef7;
+  --node1-bg: rgba(79,142,247,0.06);
+  --node1-border: rgba(79,142,247,0.2);
+
+  --node2: #a78bfa;
+  --node2-bg: rgba(167,139,250,0.06);
+  --node2-border: rgba(167,139,250,0.2);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -42,18 +48,16 @@ body {
   background: var(--bg);
   color: var(--text);
   min-height: 100vh;
-  padding: 0;
   overflow-x: hidden;
 }
 
-/* Background grid */
 body::before {
   content: '';
   position: fixed;
   inset: 0;
   background-image:
-    linear-gradient(rgba(79,142,247,0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(79,142,247,0.03) 1px, transparent 1px);
+    linear-gradient(rgba(79,142,247,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(79,142,247,0.025) 1px, transparent 1px);
   background-size: 40px 40px;
   pointer-events: none;
   z-index: 0;
@@ -62,485 +66,501 @@ body::before {
 .wrapper {
   position: relative;
   z-index: 1;
-  max-width: 1200px;
+  max-width: 1280px;
   margin: 0 auto;
-  padding: 40px 24px;
+  padding: 36px 24px 48px;
 }
 
-/* Header */
+/* ---- HEADER ---- */
 header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  margin-bottom: 48px;
+  margin-bottom: 36px;
   flex-wrap: wrap;
   gap: 16px;
 }
 
 .header-left h1 {
   font-family: 'Space Mono', monospace;
-  font-size: clamp(20px, 3vw, 28px);
+  font-size: clamp(18px, 2.5vw, 26px);
   font-weight: 700;
   letter-spacing: -0.5px;
-  color: var(--text);
-  line-height: 1.2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .header-left p {
   color: var(--muted);
   font-size: 13px;
   margin-top: 6px;
-  font-weight: 400;
-  letter-spacing: 0.3px;
 }
 
-.icon-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.icon-title .emoji {
-  font-size: 22px;
-  line-height: 1;
-}
+.header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
 .live-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: rgba(239,68,68,0.1);
-  border: 1px solid rgba(239,68,68,0.3);
-  border-radius: 100px;
-  padding: 5px 12px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 1.2px;
-  color: #ef4444;
-  text-transform: uppercase;
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3);
+  border-radius: 100px; padding: 5px 12px;
+  font-size: 11px; font-weight: 700; letter-spacing: 1.2px; color: #ef4444;
+  text-transform: uppercase; font-family: 'Space Mono', monospace;
+}
+.live-dot { width: 6px; height: 6px; background: #ef4444; border-radius: 50%; animation: pulse-red 1.5s infinite; }
+@keyframes pulse-red { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.8)} }
+
+.node-count-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(79,142,247,0.1); border: 1px solid rgba(79,142,247,0.25);
+  border-radius: 100px; padding: 5px 12px;
+  font-size: 11px; font-weight: 600; color: var(--accent);
   font-family: 'Space Mono', monospace;
 }
 
-.live-dot {
-  width: 6px;
-  height: 6px;
-  background: #ef4444;
-  border-radius: 50%;
-  animation: pulse-red 1.5s infinite;
+/* ---- OVERALL SUMMARY BANNER ---- */
+.summary-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 28px;
 }
 
-@keyframes pulse-red {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.4; transform: scale(0.8); }
-}
+@media (max-width: 600px) { .summary-bar { grid-template-columns: 1fr; } }
 
-/* Status Banner */
-.status-banner {
+.summary-card {
   border-radius: 14px;
-  padding: 20px 24px;
-  margin-bottom: 32px;
-  border: 1px solid var(--neutral-border);
-  background: var(--neutral-bg);
+  padding: 16px 20px;
+  border: 1px solid var(--border);
+  background: var(--surface);
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
   transition: all 0.5s ease;
 }
 
-.status-banner.sepi {
-  background: var(--sepi-bg);
-  border-color: var(--sepi-border);
-  box-shadow: 0 0 30px var(--sepi-glow);
-}
-.status-banner.sedang {
-  background: var(--sedang-bg);
-  border-color: var(--sedang-border);
-  box-shadow: 0 0 30px var(--sedang-glow);
-}
-.status-banner.ramai {
-  background: var(--ramai-bg);
-  border-color: var(--ramai-border);
-  box-shadow: 0 0 30px var(--ramai-glow);
-}
+.summary-card.node1-theme { border-color: var(--node1-border); background: var(--node1-bg); }
+.summary-card.node2-theme { border-color: var(--node2-border); background: var(--node2-bg); }
 
-.status-icon {
-  font-size: 32px;
-  line-height: 1;
-}
+.summary-card.sepi  { box-shadow: 0 0 24px var(--sepi-glow); border-color: var(--sepi-border); }
+.summary-card.sedang{ box-shadow: 0 0 24px var(--sedang-glow); border-color: var(--sedang-border); }
+.summary-card.ramai { box-shadow: 0 0 24px var(--ramai-glow); border-color: var(--ramai-border); }
 
-.status-text strong {
-  display: block;
-  font-size: 16px;
-  font-weight: 600;
-  margin-bottom: 2px;
-}
-
-.status-text span {
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.status-pill {
-  margin-left: auto;
-  padding: 6px 16px;
-  border-radius: 100px;
-  font-size: 12px;
-  font-weight: 700;
+.summary-node-label {
   font-family: 'Space Mono', monospace;
-  letter-spacing: 0.5px;
-  background: rgba(255,255,255,0.08);
-  color: var(--text);
-  border: 1px solid rgba(255,255,255,0.1);
-  text-transform: uppercase;
-  transition: all 0.5s;
+  font-size: 10px; font-weight: 700; letter-spacing: 1.5px;
+  text-transform: uppercase; padding: 4px 10px;
+  border-radius: 100px; white-space: nowrap;
+}
+.node1-label { background: rgba(79,142,247,0.15); color: var(--node1); border: 1px solid rgba(79,142,247,0.3); }
+.node2-label { background: rgba(167,139,250,0.15); color: var(--node2); border: 1px solid rgba(167,139,250,0.3); }
+
+.summary-icon { font-size: 24px; line-height: 1; }
+
+.summary-text strong { display: block; font-size: 14px; font-weight: 600; margin-bottom: 2px; }
+.summary-text span { font-size: 12px; color: var(--muted); }
+
+.summary-pill {
+  margin-left: auto; padding: 5px 14px; border-radius: 100px;
+  font-size: 11px; font-weight: 700; font-family: 'Space Mono', monospace;
+  letter-spacing: 0.5px; text-transform: uppercase; transition: all 0.5s;
+  background: rgba(255,255,255,0.06); color: var(--text); border: 1px solid rgba(255,255,255,0.1);
+  white-space: nowrap;
+}
+.sepi .summary-pill   { background: var(--sepi);   color: #000; border-color: var(--sepi); }
+.sedang .summary-pill { background: var(--sedang); color: #000; border-color: var(--sedang); }
+.ramai .summary-pill  { background: var(--ramai);  color: #fff; border-color: var(--ramai); }
+
+/* ---- TABS ---- */
+.tab-bar {
+  display: flex; gap: 4px; margin-bottom: 20px;
+  background: var(--surface2); border-radius: 12px; padding: 4px;
+  width: fit-content;
 }
 
-.status-banner.sepi .status-pill { background: var(--sepi); color: #000; border-color: var(--sepi); }
-.status-banner.sedang .status-pill { background: var(--sedang); color: #000; border-color: var(--sedang); }
-.status-banner.ramai .status-pill { background: var(--ramai); color: #fff; border-color: var(--ramai); }
+.tab-btn {
+  padding: 8px 20px; border-radius: 9px; border: none; cursor: pointer;
+  font-family: 'Space Mono', monospace; font-size: 12px; font-weight: 700;
+  letter-spacing: 0.5px; transition: all 0.2s;
+  background: transparent; color: var(--muted);
+}
+.tab-btn.active-node1 { background: rgba(79,142,247,0.15); color: var(--node1); }
+.tab-btn.active-node2 { background: rgba(167,139,250,0.15); color: var(--node2); }
+.tab-btn.active-both  { background: rgba(255,255,255,0.07); color: var(--text); }
 
-/* Grid */
+/* ---- SECTION HEADER ---- */
+.section-header {
+  display: flex; align-items: center; gap: 12px;
+  margin-bottom: 16px;
+}
+.section-line {
+  flex: 1; height: 1px; background: var(--border);
+}
+.section-title {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px; font-weight: 700; letter-spacing: 2px;
+  text-transform: uppercase; color: var(--muted);
+  white-space: nowrap;
+}
+
+/* ---- NODE SECTION ---- */
+.node-section { margin-bottom: 40px; }
+.node-section.hidden { display: none; }
+
+/* ---- CARDS GRID ---- */
 .grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
+  gap: 14px;
 }
+@media (max-width: 900px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 500px)  { .grid { grid-template-columns: 1fr; } }
 
-@media (max-width: 768px) {
-  .grid { grid-template-columns: repeat(2, 1fr); }
-}
-@media (max-width: 480px) {
-  .grid { grid-template-columns: 1fr; }
-}
-
-/* Cards */
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 16px;
-  padding: 24px;
+  padding: 20px 22px;
   position: relative;
   overflow: hidden;
-  transition: border-color 0.5s, box-shadow 0.5s, background 0.5s;
-  animation: fadeIn 0.4s ease both;
+  transition: border-color .5s, box-shadow .5s, background .5s, transform .2s;
+  animation: fadeIn .4s ease both;
 }
-
 .card::before {
-  content: '';
-  position: absolute;
-  top: 0; left: 0; right: 0;
-  height: 2px;
+  content:''; position:absolute; top:0; left:0; right:0; height:2px;
   background: linear-gradient(90deg, transparent, var(--accent), transparent);
-  opacity: 0.3;
-  transition: opacity 0.5s;
+  opacity: 0.25; transition: opacity .5s;
 }
+.card:hover { transform: translateY(-2px); border-color: rgba(255,255,255,0.13); }
 
-.card:hover {
-  border-color: rgba(255,255,255,0.12);
-  transform: translateY(-2px);
-}
+.card.status-sepi   { border-color:var(--sepi-border);   background:var(--sepi-bg);   box-shadow:0 0 18px var(--sepi-glow); }
+.card.status-sedang { border-color:var(--sedang-border); background:var(--sedang-bg); box-shadow:0 0 18px var(--sedang-glow); }
+.card.status-ramai  { border-color:var(--ramai-border);  background:var(--ramai-bg);  box-shadow:0 0 18px var(--ramai-glow); }
 
-.card.status-sepi {
-  border-color: var(--sepi-border);
-  background: var(--sepi-bg);
-  box-shadow: 0 0 20px var(--sepi-glow);
-}
-.card.status-sepi::before { background: linear-gradient(90deg, transparent, var(--sepi), transparent); opacity: 0.5; }
+.card.status-sepi::before   { background:linear-gradient(90deg,transparent,var(--sepi),transparent);   opacity:.5; }
+.card.status-sedang::before { background:linear-gradient(90deg,transparent,var(--sedang),transparent); opacity:.5; }
+.card.status-ramai::before  { background:linear-gradient(90deg,transparent,var(--ramai),transparent);  opacity:.5; }
 
-.card.status-sedang {
-  border-color: var(--sedang-border);
-  background: var(--sedang-bg);
-  box-shadow: 0 0 20px var(--sedang-glow);
-}
-.card.status-sedang::before { background: linear-gradient(90deg, transparent, var(--sedang), transparent); opacity: 0.5; }
-
-.card.status-ramai {
-  border-color: var(--ramai-border);
-  background: var(--ramai-bg);
-  box-shadow: 0 0 20px var(--ramai-glow);
-}
-.card.status-ramai::before { background: linear-gradient(90deg, transparent, var(--ramai), transparent); opacity: 0.5; }
-
-.card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16px;
-}
-
-.card-label {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
-  color: var(--muted);
-  font-family: 'Space Mono', monospace;
-}
-
-.card-icon {
-  font-size: 16px;
-  opacity: 0.6;
-}
+.card-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+.card-label  { font-size:10px; font-weight:700; letter-spacing:1.8px; text-transform:uppercase; color:var(--muted); font-family:'Space Mono',monospace; }
+.card-icon   { font-size:15px; opacity:.6; }
 
 .card-value {
-  font-size: 36px;
-  font-weight: 700;
-  font-family: 'Space Mono', monospace;
-  line-height: 1;
-  color: var(--text);
-  transition: color 0.5s;
-  margin-bottom: 8px;
+  font-size: 32px; font-weight: 700; font-family: 'Space Mono', monospace;
+  line-height: 1; color: var(--text); transition: color .5s; margin-bottom: 10px;
 }
-
-.card.status-sepi .card-value { color: var(--sepi); }
+.card.status-sepi   .card-value { color: var(--sepi); }
 .card.status-sedang .card-value { color: var(--sedang); }
-.card.status-ramai .card-value { color: var(--ramai); }
+.card.status-ramai  .card-value { color: var(--ramai); }
 
-.card-sub {
-  font-size: 12px;
-  color: var(--muted);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
+.card-sub { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
 
 .status-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--muted);
-  flex-shrink: 0;
-  transition: background 0.5s;
+  width: 6px; height: 6px; border-radius: 50%; background: var(--muted); flex-shrink: 0; transition: background .5s;
+}
+.card.status-sepi   .status-dot { background:var(--sepi);   box-shadow:0 0 6px var(--sepi); }
+.card.status-sedang .status-dot { background:var(--sedang); box-shadow:0 0 6px var(--sedang); animation:py 2s infinite; }
+.card.status-ramai  .status-dot { background:var(--ramai);  box-shadow:0 0 6px var(--ramai);  animation:pr 1s infinite; }
+
+@keyframes py { 0%,100%{opacity:1} 50%{opacity:.4} }
+@keyframes pr { 0%,100%{opacity:1} 50%{opacity:.2} }
+
+/* ---- COMPARISON TABLE (both view) ---- */
+.compare-table {
+  width: 100%; border-collapse: collapse;
+  font-size: 13px; margin-bottom: 8px;
+}
+.compare-table th {
+  font-family: 'Space Mono', monospace; font-size: 10px;
+  letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted);
+  padding: 8px 16px; text-align: left; border-bottom: 1px solid var(--border);
+  font-weight: 700;
+}
+.compare-table th.node1-col { color: var(--node1); }
+.compare-table th.node2-col { color: var(--node2); }
+
+.compare-table td {
+  padding: 10px 16px; border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.compare-table tr:last-child td { border-bottom: none; }
+.compare-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+.compare-table .row-label {
+  color: var(--muted); font-size: 11px; font-weight: 500;
+  display: flex; align-items: center; gap: 8px;
+}
+.compare-table .cell-value {
+  font-family: 'Space Mono', monospace; font-weight: 700; font-size: 14px;
+  transition: color .5s;
+}
+.cell-value.sepi   { color: var(--sepi); }
+.cell-value.sedang { color: var(--sedang); }
+.cell-value.ramai  { color: var(--ramai); }
+.cell-value.neutral{ color: var(--text); }
+
+.compare-wrapper {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 16px; overflow: hidden;
 }
 
-.card.status-sepi .status-dot { background: var(--sepi); box-shadow: 0 0 6px var(--sepi); }
-.card.status-sedang .status-dot { background: var(--sedang); box-shadow: 0 0 6px var(--sedang); animation: pulse-yellow 2s infinite; }
-.card.status-ramai .status-dot { background: var(--ramai); box-shadow: 0 0 6px var(--ramai); animation: pulse-red2 1s infinite; }
-
-@keyframes pulse-yellow {
-  0%, 100% { opacity: 1; } 50% { opacity: 0.5; }
-}
-@keyframes pulse-red2 {
-  0%, 100% { opacity: 1; } 50% { opacity: 0.3; }
-}
-
-/* Footer */
-footer {
-  margin-top: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 16px 0;
-  border-top: 1px solid var(--border);
-}
-
-.footer-left {
-  font-size: 12px;
-  color: var(--muted);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.footer-update {
-  font-family: 'Space Mono', monospace;
-  font-size: 12px;
-  color: var(--accent);
-  font-weight: 400;
-}
-
-.footer-right {
-  font-size: 11px;
-  color: var(--muted);
-  font-family: 'Space Mono', monospace;
-  letter-spacing: 0.5px;
-}
-
-/* Legend */
+/* ---- LEGEND ---- */
 .legend {
-  display: flex;
-  gap: 20px;
-  flex-wrap: wrap;
-  margin-bottom: 24px;
+  display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 24px;
 }
-
-.legend-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.legend-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-
-.legend-dot.sepi { background: var(--sepi); }
+.legend-item { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); }
+.legend-dot   { width: 7px; height: 7px; border-radius: 50%; }
+.legend-dot.sepi   { background: var(--sepi); }
 .legend-dot.sedang { background: var(--sedang); }
-.legend-dot.ramai { background: var(--ramai); }
+.legend-dot.ramai  { background: var(--ramai); }
 
-/* Animations */
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(12px); }
-  to { opacity: 1; transform: translateY(0); }
+/* ---- FOOTER ---- */
+footer {
+  margin-top: 36px; display: flex; align-items: center;
+  justify-content: space-between; flex-wrap: wrap; gap: 12px;
+  padding: 16px 0; border-top: 1px solid var(--border);
 }
+.footer-ts { font-size: 12px; color: var(--muted); display: flex; gap: 20px; flex-wrap: wrap; }
+.footer-ts span { display: flex; align-items: center; gap: 6px; }
+.ts-val { font-family: 'Space Mono', monospace; font-size: 11px; }
+.node1-ts { color: var(--node1); }
+.node2-ts { color: var(--node2); }
+.footer-right { font-size: 11px; color: var(--muted); font-family: 'Space Mono', monospace; }
 
-.card:nth-child(1) { animation-delay: 0.05s; }
-.card:nth-child(2) { animation-delay: 0.1s; }
-.card:nth-child(3) { animation-delay: 0.15s; }
-.card:nth-child(4) { animation-delay: 0.2s; }
-.card:nth-child(5) { animation-delay: 0.25s; }
-.card:nth-child(6) { animation-delay: 0.3s; }
-
+/* ---- SHIMMER / LOADING ---- */
 .shimmer {
-  background: linear-gradient(90deg, var(--surface2) 25%, var(--surface) 50%, var(--surface2) 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.5s infinite;
-  border-radius: 6px;
-  display: inline-block;
-  height: 36px;
-  width: 80px;
+  background: linear-gradient(90deg,var(--surface2) 25%,var(--surface) 50%,var(--surface2) 75%);
+  background-size: 200% 100%; animation: shimmer 1.5s infinite;
+  border-radius: 6px; display: inline-block; height: 28px; width: 70px;
 }
+@keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
 
-@keyframes shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
-}
+/* ---- ANIMS ---- */
+@keyframes fadeIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+.card:nth-child(1){animation-delay:.05s} .card:nth-child(2){animation-delay:.1s}
+.card:nth-child(3){animation-delay:.15s} .card:nth-child(4){animation-delay:.2s}
+.card:nth-child(5){animation-delay:.25s} .card:nth-child(6){animation-delay:.3s}
 
-.connecting {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--muted);
-  font-family: 'Space Mono', monospace;
-}
+.connecting { display:flex; align-items:center; gap:6px; }
+.connecting-dot { width:5px; height:5px; border-radius:50%; background:var(--accent); animation:blink .8s infinite; }
+.connecting-dot:nth-child(2){animation-delay:.2s} .connecting-dot:nth-child(3){animation-delay:.4s}
+@keyframes blink { 0%,100%{opacity:.2} 50%{opacity:1} }
 
-.connecting-dot {
-  width: 6px; height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-  animation: blink 0.8s infinite;
-}
-.connecting-dot:nth-child(2) { animation-delay: 0.2s; }
-.connecting-dot:nth-child(3) { animation-delay: 0.4s; }
-
-@keyframes blink {
-  0%, 100% { opacity: 0.2; } 50% { opacity: 1; }
+/* offline indicator */
+.offline-badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: rgba(107,114,128,0.12); border: 1px solid rgba(107,114,128,0.25);
+  border-radius: 100px; padding: 3px 10px;
+  font-size: 10px; font-weight: 600; color: var(--muted);
+  font-family: 'Space Mono', monospace; text-transform: uppercase;
 }
 </style>
 </head>
 <body>
-
 <div class="wrapper">
 
+  <!-- HEADER -->
   <header>
     <div class="header-left">
-      <h1 class="icon-title">
-        <span class="emoji">🍽️</span>
-        Monitoring Kantin
-      </h1>
-      <p>Realtime sensor dashboard · Crowd Control System</p>
+      <h1>🍽️ Monitoring Kantin</h1>
+      <p>Distributed Node System · Crowd Control Monitoring · Firebase RTDB</p>
     </div>
-    <div class="live-badge">
-      <span class="live-dot"></span>
-      Live
+    <div class="header-right">
+      <div class="node-count-badge">2 Nodes Active</div>
+      <div class="live-badge"><span class="live-dot"></span>Live</div>
     </div>
   </header>
 
-  <!-- Status Banner -->
-  <div class="status-banner" id="statusBanner">
-    <div class="status-icon" id="statusIcon">⏳</div>
-    <div class="status-text">
-      <strong id="statusTitle">Menghubungkan...</strong>
-      <span id="statusDesc">Mengambil data dari sensor</span>
+  <!-- SUMMARY BANNERS -->
+  <div class="summary-bar">
+    <div class="summary-card node1-theme" id="banner1">
+      <span class="summary-node-label node1-label">Node 1</span>
+      <div class="summary-icon" id="icon1">⏳</div>
+      <div class="summary-text">
+        <strong id="title1">Menghubungkan...</strong>
+        <span id="desc1">Mengambil data sensor Node 1</span>
+      </div>
+      <div class="summary-pill" id="pill1">—</div>
     </div>
-    <div class="status-pill" id="statusPill">—</div>
+    <div class="summary-card node2-theme" id="banner2">
+      <span class="summary-node-label node2-label">Node 2</span>
+      <div class="summary-icon" id="icon2">⏳</div>
+      <div class="summary-text">
+        <strong id="title2">Menghubungkan...</strong>
+        <span id="desc2">Mengambil data sensor Node 2</span>
+      </div>
+      <div class="summary-pill" id="pill2">—</div>
+    </div>
   </div>
 
-  <!-- Legend -->
+  <!-- LEGEND -->
   <div class="legend">
-    <div class="legend-item"><span class="legend-dot sepi"></span> Sepi — kondisi normal</div>
-    <div class="legend-item"><span class="legend-dot sedang"></span> Sedang — mulai ramai</div>
-    <div class="legend-item"><span class="legend-dot ramai"></span> Ramai — kapasitas tinggi</div>
+    <div class="legend-item"><span class="legend-dot sepi"></span> Sepi</div>
+    <div class="legend-item"><span class="legend-dot sedang"></span> Sedang</div>
+    <div class="legend-item"><span class="legend-dot ramai"></span> Ramai</div>
   </div>
 
-  <!-- Cards -->
-  <div class="grid">
-
-    <div class="card" id="card-suhu">
-      <div class="card-header">
-        <span class="card-label">Suhu</span>
-        <span class="card-icon">🌡️</span>
-      </div>
-      <div class="card-value" id="suhu"><span class="shimmer"></span></div>
-      <div class="card-sub"><span class="status-dot"></span><span id="suhu-sub">Menunggu data...</span></div>
-    </div>
-
-    <div class="card" id="card-kelembaban">
-      <div class="card-header">
-        <span class="card-label">Kelembaban</span>
-        <span class="card-icon">💧</span>
-      </div>
-      <div class="card-value" id="kelembaban"><span class="shimmer"></span></div>
-      <div class="card-sub"><span class="status-dot"></span><span id="kelembaban-sub">Menunggu data...</span></div>
-    </div>
-
-    <div class="card" id="card-mq">
-      <div class="card-header">
-        <span class="card-label">MQ-5 Value</span>
-        <span class="card-icon">💨</span>
-      </div>
-      <div class="card-value" id="mq"><span class="shimmer"></span></div>
-      <div class="card-sub"><span class="status-dot"></span><span id="mq-sub">Menunggu data...</span></div>
-    </div>
-
-    <div class="card" id="card-udara">
-      <div class="card-header">
-        <span class="card-label">Kualitas Udara</span>
-        <span class="card-icon">🌬️</span>
-      </div>
-      <div class="card-value" id="udara"><span class="shimmer"></span></div>
-      <div class="card-sub"><span class="status-dot"></span><span id="udara-sub">Menunggu data...</span></div>
-    </div>
-
-    <div class="card" id="card-gerakan">
-      <div class="card-header">
-        <span class="card-label">Jumlah Gerakan</span>
-        <span class="card-icon">🚶</span>
-      </div>
-      <div class="card-value" id="gerakan"><span class="shimmer"></span></div>
-      <div class="card-sub"><span class="status-dot"></span><span id="gerakan-sub">Menunggu data...</span></div>
-    </div>
-
-    <div class="card" id="card-aktivitas">
-      <div class="card-header">
-        <span class="card-label">Aktivitas</span>
-        <span class="card-icon">📊</span>
-      </div>
-      <div class="card-value" id="aktivitas"><span class="shimmer"></span></div>
-      <div class="card-sub"><span class="status-dot"></span><span id="aktivitas-sub">Menunggu data...</span></div>
-    </div>
-
+  <!-- TAB BAR -->
+  <div class="tab-bar">
+    <button class="tab-btn active-node1" onclick="switchTab('node1')">Node 1</button>
+    <button class="tab-btn" onclick="switchTab('node2')">Node 2</button>
+    <button class="tab-btn" onclick="switchTab('both')">Perbandingan</button>
   </div>
 
+  <!-- NODE 1 SECTION -->
+  <div class="node-section" id="sec-node1">
+    <div class="section-header">
+      <span class="section-title" style="color:var(--node1)">▸ Node 1 — Area A</span>
+      <div class="section-line"></div>
+      <span id="sensor1-label" class="offline-badge">—</span>
+    </div>
+    <div class="grid">
+      <div class="card" id="n1-card-suhu">
+        <div class="card-header"><span class="card-label">Suhu</span><span class="card-icon">🌡️</span></div>
+        <div class="card-value" id="n1-suhu"><span class="shimmer"></span></div>
+        <div class="card-sub"><span class="status-dot"></span><span id="n1-suhu-sub">Menunggu data...</span></div>
+      </div>
+      <div class="card" id="n1-card-kelembaban">
+        <div class="card-header"><span class="card-label">Kelembaban</span><span class="card-icon">💧</span></div>
+        <div class="card-value" id="n1-kelembaban"><span class="shimmer"></span></div>
+        <div class="card-sub"><span class="status-dot"></span><span id="n1-kelembaban-sub">Menunggu data...</span></div>
+      </div>
+      <div class="card" id="n1-card-mq">
+        <div class="card-header"><span class="card-label">MQ Value</span><span class="card-icon">💨</span></div>
+        <div class="card-value" id="n1-mq"><span class="shimmer"></span></div>
+        <div class="card-sub"><span class="status-dot"></span><span id="n1-mq-sub">Menunggu data...</span></div>
+      </div>
+      <div class="card" id="n1-card-udara">
+        <div class="card-header"><span class="card-label">Kualitas Udara</span><span class="card-icon">🌬️</span></div>
+        <div class="card-value" id="n1-udara"><span class="shimmer"></span></div>
+        <div class="card-sub"><span class="status-dot"></span><span id="n1-udara-sub">Menunggu data...</span></div>
+      </div>
+      <div class="card" id="n1-card-gerakan">
+        <div class="card-header"><span class="card-label">Jumlah Gerakan</span><span class="card-icon">🚶</span></div>
+        <div class="card-value" id="n1-gerakan"><span class="shimmer"></span></div>
+        <div class="card-sub"><span class="status-dot"></span><span id="n1-gerakan-sub">Menunggu data...</span></div>
+      </div>
+      <div class="card" id="n1-card-aktivitas">
+        <div class="card-header"><span class="card-label">Aktivitas</span><span class="card-icon">📊</span></div>
+        <div class="card-value" id="n1-aktivitas"><span class="shimmer"></span></div>
+        <div class="card-sub"><span class="status-dot"></span><span id="n1-aktivitas-sub">Menunggu data...</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NODE 2 SECTION -->
+  <div class="node-section hidden" id="sec-node2">
+    <div class="section-header">
+      <span class="section-title" style="color:var(--node2)">▸ Node 2 — Area B</span>
+      <div class="section-line"></div>
+      <span id="sensor2-label" class="offline-badge">MQ135</span>
+    </div>
+    <div class="grid">
+      <div class="card" id="n2-card-suhu">
+        <div class="card-header"><span class="card-label">Suhu</span><span class="card-icon">🌡️</span></div>
+        <div class="card-value" id="n2-suhu"><span class="shimmer"></span></div>
+        <div class="card-sub"><span class="status-dot"></span><span id="n2-suhu-sub">Menunggu data...</span></div>
+      </div>
+      <div class="card" id="n2-card-kelembaban">
+        <div class="card-header"><span class="card-label">Kelembaban</span><span class="card-icon">💧</span></div>
+        <div class="card-value" id="n2-kelembaban"><span class="shimmer"></span></div>
+        <div class="card-sub"><span class="status-dot"></span><span id="n2-kelembaban-sub">Menunggu data...</span></div>
+      </div>
+      <div class="card" id="n2-card-mq">
+        <div class="card-header"><span class="card-label">MQ Value</span><span class="card-icon">💨</span></div>
+        <div class="card-value" id="n2-mq"><span class="shimmer"></span></div>
+        <div class="card-sub"><span class="status-dot"></span><span id="n2-mq-sub">Menunggu data...</span></div>
+      </div>
+      <div class="card" id="n2-card-udara">
+        <div class="card-header"><span class="card-label">Kualitas Udara</span><span class="card-icon">🌬️</span></div>
+        <div class="card-value" id="n2-udara"><span class="shimmer"></span></div>
+        <div class="card-sub"><span class="status-dot"></span><span id="n2-udara-sub">Menunggu data...</span></div>
+      </div>
+      <div class="card" id="n2-card-gerakan">
+        <div class="card-header"><span class="card-label">Jumlah Gerakan</span><span class="card-icon">🚶</span></div>
+        <div class="card-value" id="n2-gerakan"><span class="shimmer"></span></div>
+        <div class="card-sub"><span class="status-dot"></span><span id="n2-gerakan-sub">Menunggu data...</span></div>
+      </div>
+      <div class="card" id="n2-card-aktivitas">
+        <div class="card-header"><span class="card-label">Aktivitas</span><span class="card-icon">📊</span></div>
+        <div class="card-value" id="n2-aktivitas"><span class="shimmer"></span></div>
+        <div class="card-sub"><span class="status-dot"></span><span id="n2-aktivitas-sub">Menunggu data...</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMPARISON SECTION -->
+  <div class="node-section hidden" id="sec-both">
+    <div class="section-header">
+      <span class="section-title">▸ Perbandingan Node 1 vs Node 2</span>
+      <div class="section-line"></div>
+    </div>
+    <div class="compare-wrapper">
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th>Sensor</th>
+            <th class="node1-col">Node 1 — Area A</th>
+            <th class="node2-col">Node 2 — Area B</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><div class="row-label">🌡️ Suhu</div></td>
+            <td><span class="cell-value neutral" id="cmp-n1-suhu">—</span></td>
+            <td><span class="cell-value neutral" id="cmp-n2-suhu">—</span></td>
+          </tr>
+          <tr>
+            <td><div class="row-label">💧 Kelembaban</div></td>
+            <td><span class="cell-value neutral" id="cmp-n1-kelembaban">—</span></td>
+            <td><span class="cell-value neutral" id="cmp-n2-kelembaban">—</span></td>
+          </tr>
+          <tr>
+            <td><div class="row-label">💨 MQ Value</div></td>
+            <td><span class="cell-value neutral" id="cmp-n1-mq">—</span></td>
+            <td><span class="cell-value neutral" id="cmp-n2-mq">—</span></td>
+          </tr>
+          <tr>
+            <td><div class="row-label">🌬️ Kualitas Udara</div></td>
+            <td><span class="cell-value neutral" id="cmp-n1-udara">—</span></td>
+            <td><span class="cell-value neutral" id="cmp-n2-udara">—</span></td>
+          </tr>
+          <tr>
+            <td><div class="row-label">🚶 Gerakan</div></td>
+            <td><span class="cell-value neutral" id="cmp-n1-gerakan">—</span></td>
+            <td><span class="cell-value neutral" id="cmp-n2-gerakan">—</span></td>
+          </tr>
+          <tr>
+            <td><div class="row-label">📊 Aktivitas</div></td>
+            <td><span class="cell-value neutral" id="cmp-n1-aktivitas">—</span></td>
+            <td><span class="cell-value neutral" id="cmp-n2-aktivitas">—</span></td>
+          </tr>
+          <tr>
+            <td><div class="row-label">🕐 Timestamp</div></td>
+            <td><span class="cell-value neutral" id="cmp-n1-ts" style="font-size:11px">—</span></td>
+            <td><span class="cell-value neutral" id="cmp-n2-ts" style="font-size:11px">—</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
   <footer>
-    <div class="footer-left">
-      <span>Update terakhir:</span>
-      <span class="footer-update" id="update">
-        <span class="connecting">
-          <span class="connecting-dot"></span>
-          <span class="connecting-dot"></span>
-          <span class="connecting-dot"></span>
+    <div class="footer-ts">
+      <span>
+        <span style="color:var(--node1);font-family:'Space Mono',monospace;font-size:10px;font-weight:700;">NODE 1</span>
+        <span class="ts-val node1-ts" id="upd1">
+          <span class="connecting"><span class="connecting-dot"></span><span class="connecting-dot"></span><span class="connecting-dot"></span></span>
+        </span>
+      </span>
+      <span>
+        <span style="color:var(--node2);font-family:'Space Mono',monospace;font-size:10px;font-weight:700;">NODE 2</span>
+        <span class="ts-val node2-ts" id="upd2">
+          <span class="connecting"><span class="connecting-dot"></span><span class="connecting-dot"></span><span class="connecting-dot"></span></span>
         </span>
       </span>
     </div>
-    <div class="footer-right">crowdcontrolmonitoring · Firebase RTDB</div>
+    <div class="footer-right">crowdcontrolmonitoring · 2 Distributed Nodes</div>
   </footer>
 
 </div>
@@ -562,16 +582,31 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
-const dataRef = ref(db, "kantin/latest");
 
-// Determine crowd status from aktivitas string
+// ---- TAB SWITCHING ----
+let currentTab = 'node1';
+
+window.switchTab = function(tab) {
+  currentTab = tab;
+  document.getElementById('sec-node1').classList.toggle('hidden', tab !== 'node1');
+  document.getElementById('sec-node2').classList.toggle('hidden', tab !== 'node2');
+  document.getElementById('sec-both').classList.toggle('hidden', tab !== 'both');
+
+  document.querySelectorAll('.tab-btn').forEach((b, i) => {
+    b.className = 'tab-btn';
+    if (['node1','node2','both'][i] === tab) {
+      b.classList.add(tab === 'node1' ? 'active-node1' : tab === 'node2' ? 'active-node2' : 'active-both');
+    }
+  });
+};
+
+// ---- HELPERS ----
 function getStatus(aktivitas, gerakan) {
   if (!aktivitas) return 'neutral';
   const a = aktivitas.toString().toLowerCase();
-  if (a.includes('ramai') || a.includes('padat') || a.includes('penuh')) return 'ramai';
+  if (a.includes('ramai') || a.includes('padat')) return 'ramai';
   if (a.includes('sedang') || a.includes('normal')) return 'sedang';
   if (a.includes('sepi') || a.includes('kosong') || a.includes('rendah')) return 'sepi';
-  // Fallback: check gerakan count
   if (typeof gerakan === 'number') {
     if (gerakan >= 20) return 'ramai';
     if (gerakan >= 8) return 'sedang';
@@ -580,91 +615,133 @@ function getStatus(aktivitas, gerakan) {
   return 'neutral';
 }
 
-function applyStatus(status) {
-  const banner = document.getElementById('statusBanner');
-  const icon = document.getElementById('statusIcon');
-  const title = document.getElementById('statusTitle');
-  const desc = document.getElementById('statusDesc');
-  const pill = document.getElementById('statusPill');
-
-  banner.className = 'status-banner ' + status;
+function applyBanner(n, data) {
+  const status = getStatus(data.aktivitas, data.jumlah_gerakan);
+  const banner = document.getElementById('banner' + n);
+  banner.className = 'summary-card ' + (n === 1 ? 'node1-theme' : 'node2-theme') + ' ' + status;
 
   const map = {
-    sepi: { icon: '🟢', title: 'Kantin Sepi', desc: 'Kondisi nyaman, tidak banyak pengunjung', pill: 'Sepi' },
-    sedang: { icon: '🟡', title: 'Kantin Sedang Ramai', desc: 'Pengunjung mulai meningkat, masih terkendali', pill: 'Sedang' },
-    ramai: { icon: '🔴', title: 'Kantin Sangat Ramai', desc: 'Kapasitas tinggi, harap bersabar', pill: 'Ramai' },
-    neutral: { icon: '⏳', title: 'Menghubungkan...', desc: 'Mengambil data dari sensor', pill: '—' },
+    sepi:   { icon:'🟢', title:'Kantin Sepi',          desc:'Kondisi nyaman, tidak banyak pengunjung', pill:'Sepi' },
+    sedang: { icon:'🟡', title:'Kantin Sedang Ramai',  desc:'Pengunjung mulai meningkat', pill:'Sedang' },
+    ramai:  { icon:'🔴', title:'Kantin Sangat Ramai',  desc:'Kapasitas tinggi, harap bersabar', pill:'Ramai' },
+    neutral:{ icon:'❓', title:'Status Tidak Diketahui', desc:'Data aktivitas tidak valid', pill:'—' },
   };
-  const s = map[status] || map.neutral;
-  icon.textContent = s.icon;
-  title.textContent = s.title;
-  desc.textContent = s.desc;
-  pill.textContent = s.pill;
+  const s = map[status];
+  document.getElementById('icon' + n).textContent  = s.icon;
+  document.getElementById('title' + n).textContent = s.title;
+  document.getElementById('desc' + n).textContent  = s.desc;
+  document.getElementById('pill' + n).textContent  = s.pill;
 }
 
-function setCard(cardId, value, subText, status) {
-  const card = document.getElementById('card-' + cardId);
-  const valEl = document.getElementById(cardId);
-  const subEl = document.getElementById(cardId + '-sub');
+function suhuStatus(v)      { return v >= 35 ? {s:'ramai',sub:'Suhu tinggi'} : v >= 29 ? {s:'sedang',sub:'Suhu normal'} : {s:'sepi',sub:'Suhu sejuk'}; }
+function kelembabanStatus(v){ return v >= 80 ? {s:'ramai',sub:'Kelembaban sangat tinggi'} : v >= 60 ? {s:'sedang',sub:'Kelembaban normal'} : {s:'sepi',sub:'Kelembaban rendah'}; }
+function mqStatus(v)        { return v >= 2700 ? {s:'ramai',sub:'Gas terdeteksi tinggi'} : v >= 2500 ? {s:'sedang',sub:'Gas terdeteksi sedang'} : {s:'sepi',sub:'Kadar gas aman'}; }
+function gerakanStatus(v)   { return v >= 20 ? {s:'ramai',sub:'Banyak pergerakan'} : v >= 8 ? {s:'sedang',sub:'Pergerakan sedang'} : {s:'sepi',sub:'Sedikit pergerakan'}; }
 
+function setCard(prefix, field, value, sub, status) {
+  const card = document.getElementById(prefix + '-card-' + field);
+  const valEl = document.getElementById(prefix + '-' + field);
+  const subEl = document.getElementById(prefix + '-' + field + '-sub');
   card.className = 'card' + (status !== 'neutral' ? ' status-' + status : '');
   valEl.textContent = value;
-  if (subEl) subEl.textContent = subText;
+  if (subEl) subEl.textContent = sub;
 }
 
-function suhuStatus(v) {
-  if (v >= 35) return { status: 'ramai', sub: 'Suhu tinggi — ventilasi dibutuhkan' };
-  if (v >= 29) return { status: 'sedang', sub: 'Suhu normal' };
-  return { status: 'sepi', sub: 'Suhu sejuk' };
+function setCmpCell(id, value, status) {
+  const el = document.getElementById(id);
+  el.textContent = value;
+  el.className = 'cell-value ' + (status || 'neutral');
 }
 
-function kelembabanStatus(v) {
-  if (v >= 80) return { status: 'ramai', sub: 'Kelembaban sangat tinggi' };
-  if (v >= 60) return { status: 'sedang', sub: 'Kelembaban normal' };
-  return { status: 'sepi', sub: 'Kelembaban rendah' };
+// ---- DATA STATE ----
+const state = { node1: null, node2: null };
+
+function updateComparison() {
+  const d1 = state.node1, d2 = state.node2;
+
+  const fields = ['suhu','kelembaban','mq','udara','gerakan','aktivitas'];
+  fields.forEach(f => {
+    const v1 = d1 ? d1[f] : '—';
+    const v2 = d2 ? d2[f] : '—';
+    const s1 = getStatusForField(f, d1);
+    const s2 = getStatusForField(f, d2);
+    setCmpCell('cmp-n1-' + f, v1 !== undefined ? v1 : '—', s1);
+    setCmpCell('cmp-n2-' + f, v2 !== undefined ? v2 : '—', s2);
+  });
+
+  document.getElementById('cmp-n1-ts').textContent = d1 ? (d1.timestamp || '—') : '—';
+  document.getElementById('cmp-n2-ts').textContent = d2 ? (d2.timestamp || '—') : '—';
 }
 
-function mqStatus(v) {
-  if (v >= 700) return { status: 'ramai', sub: 'Gas terdeteksi tinggi' };
-  if (v >= 400) return { status: 'sedang', sub: 'Gas terdeteksi sedang' };
-  return { status: 'sepi', sub: 'Kadar gas aman' };
+function getStatusForField(field, data) {
+  if (!data) return 'neutral';
+  if (field === 'suhu')       return suhuStatus(data.suhu).s;
+  if (field === 'kelembaban') return kelembabanStatus(data.kelembaban).s;
+  if (field === 'mq')         return mqStatus(data.mq_value).s;
+  if (field === 'gerakan')    return gerakanStatus(data.jumlah_gerakan).s;
+  if (field === 'udara' || field === 'aktivitas') return getStatus(data.aktivitas, data.jumlah_gerakan);
+  return 'neutral';
 }
 
-function gerakanStatus(v) {
-  if (v >= 20) return { status: 'ramai', sub: 'Banyak pergerakan terdeteksi' };
-  if (v >= 8) return { status: 'sedang', sub: 'Pergerakan sedang' };
-  return { status: 'sepi', sub: 'Sedikit pergerakan' };
+function renderNode(n, data) {
+  // summary banner
+  applyBanner(n, data);
+
+  const p = 'n' + n;
+  const globalStatus = getStatus(data.aktivitas, data.jumlah_gerakan);
+
+  const su = suhuStatus(data.suhu);
+  setCard(p, 'suhu', data.suhu + ' °C', su.sub, su.s);
+
+  const ke = kelembabanStatus(data.kelembaban);
+  setCard(p, 'kelembaban', data.kelembaban + ' %', ke.sub, ke.s);
+
+  const mq = mqStatus(data.mq_value);
+  setCard(p, 'mq', data.mq_value, mq.sub, mq.s);
+
+  setCard(p, 'udara', data.kualitas_udara, 'Indikator kualitas udara', globalStatus !== 'neutral' ? globalStatus : 'sepi');
+
+  const ge = gerakanStatus(data.jumlah_gerakan);
+  setCard(p, 'gerakan', data.jumlah_gerakan, ge.sub, ge.s);
+
+  setCard(p, 'aktivitas', data.aktivitas, 'Status keramaian kantin', globalStatus);
+
+  // sensor label
+  if (data.sensor_gas) {
+    document.getElementById('sensor' + n + '-label').textContent = 'Sensor: ' + data.sensor_gas;
+  }
+
+  // comparison table friendly format
+  state['node' + n] = {
+    suhu: data.suhu + ' °C',
+    kelembaban: data.kelembaban + ' %',
+    mq: data.mq_value,
+    udara: data.kualitas_udara,
+    gerakan: data.jumlah_gerakan,
+    aktivitas: data.aktivitas,
+    timestamp: data.timestamp || '—',
+    // raw for status
+    _suhu: data.suhu, _kelembaban: data.kelembaban, _mq: data.mq_value,
+    _gerakan: data.jumlah_gerakan, _aktivitas: data.aktivitas,
+  };
+  updateComparison();
+
+  document.getElementById('upd' + n).textContent =
+    new Date().toLocaleTimeString('id-ID', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
 }
 
-onValue(dataRef, (snapshot) => {
-  const data = snapshot.val();
+// ---- FIREBASE LISTENERS ----
+onValue(ref(db, '/kantin/node1/latest'), snap => {
+  const data = snap.val();
   if (!data) return;
+  renderNode(1, data);
+});
 
-  const status = getStatus(data.aktivitas, data.jumlah_gerakan);
-  applyStatus(status);
-
-  const s = suhuStatus(data.suhu);
-  setCard('suhu', data.suhu + ' °C', s.sub, s.status);
-
-  const k = kelembabanStatus(data.kelembaban);
-  setCard('kelembaban', data.kelembaban + ' %', k.sub, k.status);
-
-  const m = mqStatus(data.mq_value);
-  setCard('mq', data.mq_value, m.sub, m.status);
-
-  // Kualitas udara — mirror status from aktivitas
-  setCard('udara', data.kualitas_udara, 'Indikator kualitas udara', status !== 'neutral' ? status : 'sepi');
-
-  const g = gerakanStatus(data.jumlah_gerakan);
-  setCard('gerakan', data.jumlah_gerakan, g.sub, g.status);
-
-  // Aktivitas badge
-  setCard('aktivitas', data.aktivitas, 'Status keramaian kantin', status);
-
-  document.getElementById('update').textContent =
-    new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+onValue(ref(db, '/kantin/node2/latest'), snap => {
+  const data = snap.val();
+  if (!data) return;
+  renderNode(2, data);
 });
 </script>
-
 </body>
 </html>
