@@ -3,745 +3,1461 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Monitoring Kantin — Distributed Node System</title>
-<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
-
+<title>IoT Kantin Monitor</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
 <style>
+/* ============================================================
+   ROOT & RESET
+============================================================ */
 :root {
-  --bg: #0d0f14;
-  --surface: #161921;
-  --surface2: #1e222e;
-  --border: rgba(255,255,255,0.07);
-  --text: #f0f2f8;
-  --muted: #6b7280;
-  --accent: #4f8ef7;
-  --accent2: #a78bfa;
+  --bg:       #080b12;
+  --bg2:      #0e1220;
+  --surface:  rgba(255,255,255,0.04);
+  --glass:    rgba(255,255,255,0.06);
+  --border:   rgba(255,255,255,0.08);
+  --text:     #e8eaf6;
+  --muted:    #6b7a99;
+  --accent:   #4f8ef7;
+  --green:    #22c55e;
+  --yellow:   #f59e0b;
+  --red:      #ef4444;
+  --purple:   #a78bfa;
+  --cyan:     #22d3ee;
+  --orange:   #fb923c;
+  --n1c: #4f8ef7;
+  --n2c: #a78bfa;
+  --n3c: #22d3ee;
+  --n4c: #fb923c;
+  --sidebar-w: 220px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;font-family:'Poppins',sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden;}
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:var(--bg2);}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.12);border-radius:10px;}
 
-  --sepi: #22c55e;
-  --sepi-bg: rgba(34,197,94,0.08);
-  --sepi-border: rgba(34,197,94,0.25);
-  --sepi-glow: rgba(34,197,94,0.15);
-
-  --sedang: #f59e0b;
-  --sedang-bg: rgba(245,158,11,0.08);
-  --sedang-border: rgba(245,158,11,0.25);
-  --sedang-glow: rgba(245,158,11,0.15);
-
-  --ramai: #ef4444;
-  --ramai-bg: rgba(239,68,68,0.08);
-  --ramai-border: rgba(239,68,68,0.25);
-  --ramai-glow: rgba(239,68,68,0.15);
-
-  --node1: #4f8ef7;
-  --node1-bg: rgba(79,142,247,0.06);
-  --node1-border: rgba(79,142,247,0.2);
-
-  --node2: #a78bfa;
-  --node2-bg: rgba(167,139,250,0.06);
-  --node2-border: rgba(167,139,250,0.2);
+/* ============================================================
+   BACKGROUND
+============================================================ */
+body::before{
+  content:'';position:fixed;inset:0;z-index:0;
+  background:
+    radial-gradient(ellipse 60% 40% at 20% 20%,rgba(79,142,247,0.06),transparent),
+    radial-gradient(ellipse 50% 60% at 80% 80%,rgba(167,139,250,0.05),transparent),
+    linear-gradient(rgba(255,255,255,0.018) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,255,255,0.018) 1px,transparent 1px);
+  background-size:auto,auto,36px 36px,36px 36px;
+  pointer-events:none;
 }
 
-* { box-sizing: border-box; margin: 0; padding: 0; }
+/* ============================================================
+   LAYOUT
+============================================================ */
+.app{display:flex;height:100vh;position:relative;z-index:1;}
 
-body {
-  font-family: 'DM Sans', sans-serif;
-  background: var(--bg);
-  color: var(--text);
-  min-height: 100vh;
-  overflow-x: hidden;
+/* ---- SIDEBAR ---- */
+.sidebar{
+  width:var(--sidebar-w);flex-shrink:0;
+  background:rgba(8,11,18,0.85);
+  backdrop-filter:blur(20px);
+  border-right:1px solid var(--border);
+  display:flex;flex-direction:column;
+  padding:0 0 20px;
+  position:fixed;top:0;left:0;height:100vh;
+  z-index:100;transition:transform .3s;
+}
+.sidebar-logo{
+  padding:20px 20px 16px;
+  border-bottom:1px solid var(--border);
+  margin-bottom:12px;
+}
+.sidebar-logo h2{
+  font-size:14px;font-weight:700;letter-spacing:-.3px;
+  display:flex;align-items:center;gap:8px;
+}
+.sidebar-logo span{font-size:11px;color:var(--muted);font-weight:400;display:block;margin-top:2px;}
+.live-badge{
+  display:inline-flex;align-items:center;gap:5px;
+  background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.25);
+  border-radius:100px;padding:3px 9px;font-size:10px;font-weight:600;
+  color:var(--red);letter-spacing:.8px;margin-top:8px;
+}
+.live-dot{width:5px;height:5px;background:var(--red);border-radius:50%;animation:pulseDot 1.4s infinite;}
+@keyframes pulseDot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(.7)}}
+
+.nav-section{padding:0 12px;margin-bottom:4px;}
+.nav-label{font-size:10px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;
+  color:var(--muted);padding:8px 8px 4px;}
+.nav-item{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 12px;border-radius:10px;cursor:pointer;
+  font-size:13px;font-weight:500;color:var(--muted);
+  transition:all .2s;margin-bottom:2px;
+  border:1px solid transparent;
+}
+.nav-item:hover{background:var(--surface);color:var(--text);}
+.nav-item.active{background:rgba(79,142,247,0.12);color:var(--accent);border-color:rgba(79,142,247,0.2);}
+.nav-item .ni{width:16px;height:16px;flex-shrink:0;}
+
+.node-dots{padding:0 20px;margin-top:auto;}
+.node-dot-label{font-size:10px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);margin-bottom:8px;}
+.node-dot-row{display:flex;flex-direction:column;gap:6px;}
+.node-dot-item{display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:500;}
+.ndot{width:7px;height:7px;border-radius:50%;background:var(--muted);}
+.ndot.online{background:var(--green);box-shadow:0 0 6px var(--green);}
+.ndot.offline{background:var(--red);}
+
+.hamburger{display:none;position:fixed;top:12px;left:12px;z-index:200;
+  background:var(--glass);border:1px solid var(--border);border-radius:8px;
+  padding:8px;cursor:pointer;backdrop-filter:blur(10px);}
+
+/* ---- MAIN ---- */
+.main{margin-left:var(--sidebar-w);flex:1;overflow-y:auto;padding:28px 28px 48px;}
+
+/* ---- PAGE ---- */
+.page{display:none;}
+.page.active{display:block;animation:fadeUp .35s ease both;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+
+/* ============================================================
+   SHARED COMPONENTS
+============================================================ */
+.page-header{margin-bottom:28px;}
+.page-header h1{font-size:22px;font-weight:700;letter-spacing:-.4px;display:flex;align-items:center;gap:10px;}
+.page-header p{font-size:13px;color:var(--muted);margin-top:4px;}
+
+.section-title{
+  font-size:11px;font-weight:600;letter-spacing:1.8px;text-transform:uppercase;
+  color:var(--muted);margin-bottom:14px;display:flex;align-items:center;gap:8px;
+}
+.section-title::after{content:'';flex:1;height:1px;background:var(--border);}
+
+/* Glass card */
+.gcard{
+  background:var(--glass);
+  backdrop-filter:blur(12px);
+  border:1px solid var(--border);
+  border-radius:16px;
+  padding:20px;
+  transition:border-color .3s,box-shadow .3s,transform .2s;
+}
+.gcard:hover{border-color:rgba(255,255,255,0.13);transform:translateY(-1px);}
+
+/* Alert banner */
+.alert-container{margin-bottom:20px;}
+.alert-item{
+  display:flex;align-items:center;gap:12px;
+  background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);
+  border-radius:12px;padding:12px 16px;margin-bottom:8px;
+  animation:slideIn .3s ease;
+}
+@keyframes slideIn{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:translateX(0)}}
+.alert-item .ai{color:var(--red);flex-shrink:0;}
+.alert-item p{font-size:12px;font-weight:600;color:var(--red);}
+.alert-item span{font-size:11px;color:rgba(239,68,68,0.7);display:block;}
+
+/* ============================================================
+   OVERVIEW CARDS
+============================================================ */
+.ov-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:28px;}
+@media(max-width:1100px){.ov-grid{grid-template-columns:repeat(3,1fr);}}
+@media(max-width:700px){.ov-grid{grid-template-columns:repeat(2,1fr);}}
+
+.ov-card{
+  background:var(--glass);backdrop-filter:blur(12px);
+  border:1px solid var(--border);border-radius:14px;
+  padding:16px 18px;transition:all .3s;
+}
+.ov-card:hover{border-color:rgba(255,255,255,0.13);transform:translateY(-2px);}
+.ov-label{font-size:10px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:8px;}
+.ov-val{font-size:28px;font-weight:700;line-height:1;margin-bottom:4px;}
+.ov-sub{font-size:11px;color:var(--muted);}
+.ov-icon{float:right;opacity:.5;margin-top:-2px;}
+
+/* ============================================================
+   NODE GRID
+============================================================ */
+.node-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-bottom:28px;}
+@media(max-width:900px){.node-grid{grid-template-columns:1fr;}}
+
+.node-card{
+  background:var(--glass);backdrop-filter:blur(12px);
+  border:1px solid var(--border);border-radius:18px;
+  overflow:hidden;transition:all .4s;
+  position:relative;
+}
+.node-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:3px;
+  background:var(--nc,var(--accent));opacity:.6;
+  transition:opacity .3s;
+}
+.node-card.online::before{opacity:1;box-shadow:0 0 12px var(--nc);}
+.node-card.offline::before{background:var(--red);opacity:.7;}
+.node-card:hover{border-color:rgba(255,255,255,0.14);box-shadow:0 8px 32px rgba(0,0,0,.3);}
+
+.nc-header{
+  padding:16px 18px 12px;
+  display:flex;align-items:center;justify-content:space-between;
+  border-bottom:1px solid var(--border);
+}
+.nc-title{display:flex;align-items:center;gap:10px;}
+.nc-name{font-size:14px;font-weight:700;}
+.nc-loc{font-size:11px;color:var(--muted);}
+.nc-badge-wrap{display:flex;align-items:center;gap:8px;}
+.online-badge,.offline-badge{
+  display:inline-flex;align-items:center;gap:5px;
+  border-radius:100px;padding:4px 11px;
+  font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;
+}
+.online-badge{background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.3);color:var(--green);}
+.offline-badge{background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.25);color:var(--red);}
+.ob-dot{width:5px;height:5px;border-radius:50%;}
+.online-badge .ob-dot{background:var(--green);animation:pulseDot 1.4s infinite;}
+.offline-badge .ob-dot{background:var(--red);}
+
+.nc-body{padding:16px 18px;}
+.nc-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px;}
+.metric{background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:11px;padding:12px 14px;transition:all .3s;}
+.metric.warn{border-color:rgba(245,158,11,0.3);background:rgba(245,158,11,0.05);}
+.metric.danger{border-color:rgba(239,68,68,0.3);background:rgba(239,68,68,0.06);}
+.m-label{font-size:10px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);margin-bottom:6px;}
+.m-val{font-size:22px;font-weight:700;line-height:1;transition:color .3s;}
+.metric.warn .m-val{color:var(--yellow);}
+.metric.danger .m-val{color:var(--red);}
+.m-sub{font-size:10px;color:var(--muted);margin-top:3px;}
+
+.nc-bottom{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.info-row{display:flex;align-items:center;justify-content:space-between;
+  background:rgba(255,255,255,0.03);border:1px solid var(--border);
+  border-radius:10px;padding:10px 12px;}
+.ir-label{font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--muted);}
+.ir-val{font-size:12px;font-weight:600;}
+.relay-on{color:var(--green);}
+.relay-off{color:var(--muted);}
+
+.nc-ts{
+  padding:10px 18px 14px;
+  font-size:10px;color:var(--muted);
+  display:flex;align-items:center;gap:6px;
 }
 
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(79,142,247,0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(79,142,247,0.025) 1px, transparent 1px);
-  background-size: 40px 40px;
-  pointer-events: none;
-  z-index: 0;
+/* Relay big indicator */
+.relay-indicator{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 14px;border-radius:11px;border:1px solid var(--border);
+  background:rgba(255,255,255,0.03);transition:all .4s;
+}
+.relay-indicator.on{border-color:rgba(34,197,94,0.35);background:rgba(34,197,94,0.08);box-shadow:0 0 16px rgba(34,197,94,0.1);}
+.relay-indicator.off{border-color:rgba(107,114,153,0.2);}
+.relay-circle{
+  width:14px;height:14px;border-radius:50%;background:var(--muted);flex-shrink:0;transition:all .4s;
+}
+.relay-indicator.on .relay-circle{background:var(--green);box-shadow:0 0 8px var(--green);animation:pulseDot 1.8s infinite;}
+.relay-text{font-size:11px;font-weight:600;}
+.relay-indicator.on .relay-text{color:var(--green);}
+.relay-indicator.off .relay-text{color:var(--muted);}
+
+/* ============================================================
+   CHARTS
+============================================================ */
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:28px;}
+@media(max-width:900px){.chart-grid{grid-template-columns:1fr;}}
+.chart-card{background:var(--glass);backdrop-filter:blur(12px);border:1px solid var(--border);border-radius:16px;padding:20px;}
+.chart-title{font-size:13px;font-weight:600;margin-bottom:4px;}
+.chart-sub{font-size:11px;color:var(--muted);margin-bottom:16px;}
+.chart-wrap{position:relative;height:200px;}
+
+/* ============================================================
+   LOG TABLE
+============================================================ */
+.log-wrap{background:var(--glass);backdrop-filter:blur(12px);border:1px solid var(--border);border-radius:16px;overflow:hidden;margin-bottom:28px;}
+.log-head{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.log-head h3{font-size:13px;font-weight:600;}
+.log-count{font-size:11px;color:var(--muted);background:var(--surface);border:1px solid var(--border);padding:3px 10px;border-radius:100px;}
+.log-table-wrap{overflow-x:auto;max-height:320px;overflow-y:auto;}
+table{width:100%;border-collapse:collapse;font-size:12px;}
+thead th{
+  position:sticky;top:0;z-index:5;
+  background:rgba(8,11,18,0.9);backdrop-filter:blur(8px);
+  padding:10px 14px;text-align:left;font-size:10px;font-weight:600;
+  letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);
+  border-bottom:1px solid var(--border);white-space:nowrap;
+}
+tbody td{padding:10px 14px;border-bottom:1px solid rgba(255,255,255,0.04);white-space:nowrap;font-weight:500;}
+tbody tr:hover td{background:rgba(255,255,255,0.025);}
+tbody tr:last-child td{border-bottom:none;}
+.td-node{font-weight:700;font-size:11px;}
+.td-node.n1{color:var(--n1c);}
+.td-node.n2{color:var(--n2c);}
+.td-node.n3{color:var(--n3c);}
+.td-node.n4{color:var(--n4c);}
+.td-relay.on{color:var(--green);}
+.td-relay.off{color:var(--muted);}
+.td-danger{color:var(--red);font-weight:700;}
+.td-warn{color:var(--yellow);font-weight:600;}
+
+/* ============================================================
+   ANALYTICS
+============================================================ */
+.heatmap-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:28px;}
+@media(max-width:700px){.heatmap-grid{grid-template-columns:repeat(2,1fr);}}
+.heat-card{
+  border-radius:16px;padding:20px;text-align:center;
+  border:1px solid var(--border);background:var(--glass);
+  transition:all .3s;cursor:default;
+}
+.heat-card:hover{transform:translateY(-2px);}
+.heat-emoji{font-size:32px;margin-bottom:8px;}
+.heat-node{font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);margin-bottom:4px;}
+.heat-status{font-size:16px;font-weight:700;}
+.heat-card.good{border-color:rgba(34,197,94,0.3);background:rgba(34,197,94,0.06);}
+.heat-card.good .heat-status{color:var(--green);}
+.heat-card.mid{border-color:rgba(245,158,11,0.3);background:rgba(245,158,11,0.06);}
+.heat-card.mid .heat-status{color:var(--yellow);}
+.heat-card.bad{border-color:rgba(239,68,68,0.3);background:rgba(239,68,68,0.06);}
+.heat-card.bad .heat-status{color:var(--red);}
+.heat-mq{font-size:11px;color:var(--muted);margin-top:6px;}
+.heat-bar{height:4px;border-radius:2px;margin-top:10px;background:rgba(255,255,255,0.06);}
+.heat-bar-fill{height:100%;border-radius:2px;transition:width .8s ease;}
+
+.ranking-list{display:flex;flex-direction:column;gap:8px;margin-bottom:28px;}
+.rank-item{
+  display:flex;align-items:center;gap:14px;
+  background:var(--glass);border:1px solid var(--border);
+  border-radius:12px;padding:14px 18px;transition:all .3s;
+}
+.rank-item:hover{border-color:rgba(255,255,255,0.13);}
+.rank-num{font-size:20px;font-weight:800;width:28px;text-align:center;flex-shrink:0;}
+.rank-num.r1{color:var(--green);}
+.rank-num.r2{color:var(--yellow);}
+.rank-num.r3{color:var(--orange);}
+.rank-num.r4{color:var(--red);}
+.rank-name{font-size:14px;font-weight:600;flex:1;}
+.rank-sub{font-size:11px;color:var(--muted);}
+.rank-val{font-size:18px;font-weight:700;text-align:right;}
+.rank-bar{flex-basis:120px;flex-shrink:0;}
+.rank-bar-bg{height:5px;background:rgba(255,255,255,0.06);border-radius:3px;}
+.rank-bar-fill{height:5px;border-radius:3px;transition:width .8s ease;}
+
+.stats-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-bottom:28px;}
+@media(max-width:700px){.stats-grid{grid-template-columns:1fr;}}
+.stat-card{background:var(--glass);border:1px solid var(--border);border-radius:16px;padding:20px;}
+.stat-title{font-size:12px;font-weight:600;letter-spacing:.5px;color:var(--muted);margin-bottom:14px;
+  display:flex;align-items:center;gap:8px;}
+.stat-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);}
+.stat-row:last-child{border-bottom:none;}
+.stat-k{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;}
+.stat-v{font-size:15px;font-weight:700;}
+
+.analytics-chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:28px;}
+@media(max-width:900px){.analytics-chart-grid{grid-template-columns:1fr;}}
+
+/* ============================================================
+   TOPOLOGY
+============================================================ */
+.topo-wrap{margin-bottom:28px;}
+.topo-canvas-wrap{
+  background:var(--glass);border:1px solid var(--border);border-radius:18px;
+  padding:28px;display:flex;align-items:center;justify-content:center;
+  min-height:420px;position:relative;overflow:hidden;
+}
+.topo-svg{width:100%;max-width:700px;}
+
+.topo-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
+@media(max-width:700px){.topo-stats{grid-template-columns:repeat(2,1fr);}}
+.topo-stat{background:var(--glass);border:1px solid var(--border);border-radius:13px;padding:16px;}
+.ts-label{font-size:10px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);margin-bottom:6px;}
+.ts-val{font-size:18px;font-weight:700;}
+.ts-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;}
+
+/* ============================================================
+   RESPONSIVE / MOBILE
+============================================================ */
+@media(max-width:768px){
+  .sidebar{transform:translateX(-100%);z-index:150;}
+  .sidebar.open{transform:translateX(0);}
+  .main{margin-left:0;padding:64px 16px 48px;}
+  .hamburger{display:flex;}
+  .ov-grid{grid-template-columns:repeat(2,1fr);}
+  .nc-metrics{grid-template-columns:repeat(2,1fr);}
 }
 
-.wrapper {
-  position: relative;
-  z-index: 1;
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 36px 24px 48px;
+/* Overlay for mobile sidebar */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:120;}
+.overlay.show{display:block;}
+
+/* Tooltip */
+.tooltip{position:relative;display:inline-block;}
+.tooltip-text{
+  visibility:hidden;position:absolute;bottom:125%;left:50%;transform:translateX(-50%);
+  background:rgba(14,18,32,0.95);border:1px solid var(--border);
+  border-radius:8px;padding:6px 10px;font-size:11px;white-space:nowrap;
+  pointer-events:none;opacity:0;transition:opacity .2s;z-index:9;
 }
+.tooltip:hover .tooltip-text{visibility:visible;opacity:1;}
 
-/* ---- HEADER ---- */
-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  margin-bottom: 36px;
-  flex-wrap: wrap;
-  gap: 16px;
+/* Shimmer placeholder */
+.shimmer{
+  background:linear-gradient(90deg,var(--surface) 25%,rgba(255,255,255,0.05) 50%,var(--surface) 75%);
+  background-size:200% 100%;animation:shim 1.5s infinite;
+  border-radius:6px;display:inline-block;
 }
-
-.header-left h1 {
-  font-family: 'Space Mono', monospace;
-  font-size: clamp(18px, 2.5vw, 26px);
-  font-weight: 700;
-  letter-spacing: -0.5px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.header-left p {
-  color: var(--muted);
-  font-size: 13px;
-  margin-top: 6px;
-}
-
-.header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-
-.live-badge {
-  display: inline-flex; align-items: center; gap: 6px;
-  background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3);
-  border-radius: 100px; padding: 5px 12px;
-  font-size: 11px; font-weight: 700; letter-spacing: 1.2px; color: #ef4444;
-  text-transform: uppercase; font-family: 'Space Mono', monospace;
-}
-.live-dot { width: 6px; height: 6px; background: #ef4444; border-radius: 50%; animation: pulse-red 1.5s infinite; }
-@keyframes pulse-red { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.8)} }
-
-.node-count-badge {
-  display: inline-flex; align-items: center; gap: 6px;
-  background: rgba(79,142,247,0.1); border: 1px solid rgba(79,142,247,0.25);
-  border-radius: 100px; padding: 5px 12px;
-  font-size: 11px; font-weight: 600; color: var(--accent);
-  font-family: 'Space Mono', monospace;
-}
-
-/* ---- OVERALL SUMMARY BANNER ---- */
-.summary-bar {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin-bottom: 28px;
-}
-
-@media (max-width: 600px) { .summary-bar { grid-template-columns: 1fr; } }
-
-.summary-card {
-  border-radius: 14px;
-  padding: 16px 20px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  transition: all 0.5s ease;
-}
-
-.summary-card.node1-theme { border-color: var(--node1-border); background: var(--node1-bg); }
-.summary-card.node2-theme { border-color: var(--node2-border); background: var(--node2-bg); }
-
-.summary-card.sepi  { box-shadow: 0 0 24px var(--sepi-glow); border-color: var(--sepi-border); }
-.summary-card.sedang{ box-shadow: 0 0 24px var(--sedang-glow); border-color: var(--sedang-border); }
-.summary-card.ramai { box-shadow: 0 0 24px var(--ramai-glow); border-color: var(--ramai-border); }
-
-.summary-node-label {
-  font-family: 'Space Mono', monospace;
-  font-size: 10px; font-weight: 700; letter-spacing: 1.5px;
-  text-transform: uppercase; padding: 4px 10px;
-  border-radius: 100px; white-space: nowrap;
-}
-.node1-label { background: rgba(79,142,247,0.15); color: var(--node1); border: 1px solid rgba(79,142,247,0.3); }
-.node2-label { background: rgba(167,139,250,0.15); color: var(--node2); border: 1px solid rgba(167,139,250,0.3); }
-
-.summary-icon { font-size: 24px; line-height: 1; }
-
-.summary-text strong { display: block; font-size: 14px; font-weight: 600; margin-bottom: 2px; }
-.summary-text span { font-size: 12px; color: var(--muted); }
-
-.summary-pill {
-  margin-left: auto; padding: 5px 14px; border-radius: 100px;
-  font-size: 11px; font-weight: 700; font-family: 'Space Mono', monospace;
-  letter-spacing: 0.5px; text-transform: uppercase; transition: all 0.5s;
-  background: rgba(255,255,255,0.06); color: var(--text); border: 1px solid rgba(255,255,255,0.1);
-  white-space: nowrap;
-}
-.sepi .summary-pill   { background: var(--sepi);   color: #000; border-color: var(--sepi); }
-.sedang .summary-pill { background: var(--sedang); color: #000; border-color: var(--sedang); }
-.ramai .summary-pill  { background: var(--ramai);  color: #fff; border-color: var(--ramai); }
-
-/* ---- TABS ---- */
-.tab-bar {
-  display: flex; gap: 4px; margin-bottom: 20px;
-  background: var(--surface2); border-radius: 12px; padding: 4px;
-  width: fit-content;
-}
-
-.tab-btn {
-  padding: 8px 20px; border-radius: 9px; border: none; cursor: pointer;
-  font-family: 'Space Mono', monospace; font-size: 12px; font-weight: 700;
-  letter-spacing: 0.5px; transition: all 0.2s;
-  background: transparent; color: var(--muted);
-}
-.tab-btn.active-node1 { background: rgba(79,142,247,0.15); color: var(--node1); }
-.tab-btn.active-node2 { background: rgba(167,139,250,0.15); color: var(--node2); }
-.tab-btn.active-both  { background: rgba(255,255,255,0.07); color: var(--text); }
-
-/* ---- SECTION HEADER ---- */
-.section-header {
-  display: flex; align-items: center; gap: 12px;
-  margin-bottom: 16px;
-}
-.section-line {
-  flex: 1; height: 1px; background: var(--border);
-}
-.section-title {
-  font-family: 'Space Mono', monospace;
-  font-size: 11px; font-weight: 700; letter-spacing: 2px;
-  text-transform: uppercase; color: var(--muted);
-  white-space: nowrap;
-}
-
-/* ---- NODE SECTION ---- */
-.node-section { margin-bottom: 40px; }
-.node-section.hidden { display: none; }
-
-/* ---- CARDS GRID ---- */
-.grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
-}
-@media (max-width: 900px) { .grid { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 500px)  { .grid { grid-template-columns: 1fr; } }
-
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 20px 22px;
-  position: relative;
-  overflow: hidden;
-  transition: border-color .5s, box-shadow .5s, background .5s, transform .2s;
-  animation: fadeIn .4s ease both;
-}
-.card::before {
-  content:''; position:absolute; top:0; left:0; right:0; height:2px;
-  background: linear-gradient(90deg, transparent, var(--accent), transparent);
-  opacity: 0.25; transition: opacity .5s;
-}
-.card:hover { transform: translateY(-2px); border-color: rgba(255,255,255,0.13); }
-
-.card.status-sepi   { border-color:var(--sepi-border);   background:var(--sepi-bg);   box-shadow:0 0 18px var(--sepi-glow); }
-.card.status-sedang { border-color:var(--sedang-border); background:var(--sedang-bg); box-shadow:0 0 18px var(--sedang-glow); }
-.card.status-ramai  { border-color:var(--ramai-border);  background:var(--ramai-bg);  box-shadow:0 0 18px var(--ramai-glow); }
-
-.card.status-sepi::before   { background:linear-gradient(90deg,transparent,var(--sepi),transparent);   opacity:.5; }
-.card.status-sedang::before { background:linear-gradient(90deg,transparent,var(--sedang),transparent); opacity:.5; }
-.card.status-ramai::before  { background:linear-gradient(90deg,transparent,var(--ramai),transparent);  opacity:.5; }
-
-.card-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
-.card-label  { font-size:10px; font-weight:700; letter-spacing:1.8px; text-transform:uppercase; color:var(--muted); font-family:'Space Mono',monospace; }
-.card-icon   { font-size:15px; opacity:.6; }
-
-.card-value {
-  font-size: 32px; font-weight: 700; font-family: 'Space Mono', monospace;
-  line-height: 1; color: var(--text); transition: color .5s; margin-bottom: 10px;
-}
-.card.status-sepi   .card-value { color: var(--sepi); }
-.card.status-sedang .card-value { color: var(--sedang); }
-.card.status-ramai  .card-value { color: var(--ramai); }
-
-.card-sub { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
-
-.status-dot {
-  width: 6px; height: 6px; border-radius: 50%; background: var(--muted); flex-shrink: 0; transition: background .5s;
-}
-.card.status-sepi   .status-dot { background:var(--sepi);   box-shadow:0 0 6px var(--sepi); }
-.card.status-sedang .status-dot { background:var(--sedang); box-shadow:0 0 6px var(--sedang); animation:py 2s infinite; }
-.card.status-ramai  .status-dot { background:var(--ramai);  box-shadow:0 0 6px var(--ramai);  animation:pr 1s infinite; }
-
-@keyframes py { 0%,100%{opacity:1} 50%{opacity:.4} }
-@keyframes pr { 0%,100%{opacity:1} 50%{opacity:.2} }
-
-/* ---- COMPARISON TABLE (both view) ---- */
-.compare-table {
-  width: 100%; border-collapse: collapse;
-  font-size: 13px; margin-bottom: 8px;
-}
-.compare-table th {
-  font-family: 'Space Mono', monospace; font-size: 10px;
-  letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted);
-  padding: 8px 16px; text-align: left; border-bottom: 1px solid var(--border);
-  font-weight: 700;
-}
-.compare-table th.node1-col { color: var(--node1); }
-.compare-table th.node2-col { color: var(--node2); }
-
-.compare-table td {
-  padding: 10px 16px; border-bottom: 1px solid var(--border);
-  vertical-align: middle;
-}
-.compare-table tr:last-child td { border-bottom: none; }
-.compare-table tr:hover td { background: rgba(255,255,255,0.02); }
-
-.compare-table .row-label {
-  color: var(--muted); font-size: 11px; font-weight: 500;
-  display: flex; align-items: center; gap: 8px;
-}
-.compare-table .cell-value {
-  font-family: 'Space Mono', monospace; font-weight: 700; font-size: 14px;
-  transition: color .5s;
-}
-.cell-value.sepi   { color: var(--sepi); }
-.cell-value.sedang { color: var(--sedang); }
-.cell-value.ramai  { color: var(--ramai); }
-.cell-value.neutral{ color: var(--text); }
-
-.compare-wrapper {
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: 16px; overflow: hidden;
-}
-
-/* ---- LEGEND ---- */
-.legend {
-  display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 24px;
-}
-.legend-item { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); }
-.legend-dot   { width: 7px; height: 7px; border-radius: 50%; }
-.legend-dot.sepi   { background: var(--sepi); }
-.legend-dot.sedang { background: var(--sedang); }
-.legend-dot.ramai  { background: var(--ramai); }
-
-/* ---- FOOTER ---- */
-footer {
-  margin-top: 36px; display: flex; align-items: center;
-  justify-content: space-between; flex-wrap: wrap; gap: 12px;
-  padding: 16px 0; border-top: 1px solid var(--border);
-}
-.footer-ts { font-size: 12px; color: var(--muted); display: flex; gap: 20px; flex-wrap: wrap; }
-.footer-ts span { display: flex; align-items: center; gap: 6px; }
-.ts-val { font-family: 'Space Mono', monospace; font-size: 11px; }
-.node1-ts { color: var(--node1); }
-.node2-ts { color: var(--node2); }
-.footer-right { font-size: 11px; color: var(--muted); font-family: 'Space Mono', monospace; }
-
-/* ---- SHIMMER / LOADING ---- */
-.shimmer {
-  background: linear-gradient(90deg,var(--surface2) 25%,var(--surface) 50%,var(--surface2) 75%);
-  background-size: 200% 100%; animation: shimmer 1.5s infinite;
-  border-radius: 6px; display: inline-block; height: 28px; width: 70px;
-}
-@keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
-
-/* ---- ANIMS ---- */
-@keyframes fadeIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
-.card:nth-child(1){animation-delay:.05s} .card:nth-child(2){animation-delay:.1s}
-.card:nth-child(3){animation-delay:.15s} .card:nth-child(4){animation-delay:.2s}
-.card:nth-child(5){animation-delay:.25s} .card:nth-child(6){animation-delay:.3s}
-
-.connecting { display:flex; align-items:center; gap:6px; }
-.connecting-dot { width:5px; height:5px; border-radius:50%; background:var(--accent); animation:blink .8s infinite; }
-.connecting-dot:nth-child(2){animation-delay:.2s} .connecting-dot:nth-child(3){animation-delay:.4s}
-@keyframes blink { 0%,100%{opacity:.2} 50%{opacity:1} }
-
-/* offline indicator */
-.offline-badge {
-  display: inline-flex; align-items: center; gap: 5px;
-  background: rgba(107,114,128,0.12); border: 1px solid rgba(107,114,128,0.25);
-  border-radius: 100px; padding: 3px 10px;
-  font-size: 10px; font-weight: 600; color: var(--muted);
-  font-family: 'Space Mono', monospace; text-transform: uppercase;
-}
+@keyframes shim{0%{background-position:200% 0}100%{background-position:-200% 0}}
 </style>
 </head>
 <body>
-<div class="wrapper">
 
-  <!-- HEADER -->
-  <header>
-    <div class="header-left">
-      <h1>🍽️ Monitoring Kantin</h1>
-      <p>Distributed Node System · Crowd Control Monitoring · Firebase RTDB</p>
-    </div>
-    <div class="header-right">
-      <div class="node-count-badge">2 Nodes Active</div>
-      <div class="live-badge"><span class="live-dot"></span>Live</div>
-    </div>
-  </header>
+<div class="overlay" id="overlay" onclick="closeSidebar()"></div>
 
-  <!-- SUMMARY BANNERS -->
-  <div class="summary-bar">
-    <div class="summary-card node1-theme" id="banner1">
-      <span class="summary-node-label node1-label">Node 1</span>
-      <div class="summary-icon" id="icon1">⏳</div>
-      <div class="summary-text">
-        <strong id="title1">Menghubungkan...</strong>
-        <span id="desc1">Mengambil data sensor Node 1</span>
-      </div>
-      <div class="summary-pill" id="pill1">—</div>
+<button class="hamburger" onclick="toggleSidebar()">
+  <i data-lucide="menu" style="width:18px;height:18px;display:block;color:var(--text)"></i>
+</button>
+
+<div class="app">
+
+<!-- ==================== SIDEBAR ==================== -->
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <h2>
+      <i data-lucide="wifi" style="width:18px;height:18px;color:var(--accent);flex-shrink:0"></i>
+      IoT Kantin
+    </h2>
+    <span>Distributed Monitoring System</span>
+    <div class="live-badge"><span class="live-dot"></span> LIVE</div>
+  </div>
+
+  <div class="nav-section">
+    <div class="nav-label">Navigation</div>
+    <div class="nav-item active" onclick="navigate('dashboard')" id="nav-dashboard">
+      <i data-lucide="layout-dashboard" class="ni"></i> Dashboard
     </div>
-    <div class="summary-card node2-theme" id="banner2">
-      <span class="summary-node-label node2-label">Node 2</span>
-      <div class="summary-icon" id="icon2">⏳</div>
-      <div class="summary-text">
-        <strong id="title2">Menghubungkan...</strong>
-        <span id="desc2">Mengambil data sensor Node 2</span>
-      </div>
-      <div class="summary-pill" id="pill2">—</div>
+    <div class="nav-item" onclick="navigate('analytics')" id="nav-analytics">
+      <i data-lucide="bar-chart-3" class="ni"></i> Analytics
+    </div>
+    <div class="nav-item" onclick="navigate('topology')" id="nav-topology">
+      <i data-lucide="network" class="ni"></i> Topology
     </div>
   </div>
 
-  <!-- LEGEND -->
-  <div class="legend">
-    <div class="legend-item"><span class="legend-dot sepi"></span> Sepi</div>
-    <div class="legend-item"><span class="legend-dot sedang"></span> Sedang</div>
-    <div class="legend-item"><span class="legend-dot ramai"></span> Ramai</div>
-  </div>
-
-  <!-- TAB BAR -->
-  <div class="tab-bar">
-    <button class="tab-btn active-node1" onclick="switchTab('node1')">Node 1</button>
-    <button class="tab-btn" onclick="switchTab('node2')">Node 2</button>
-    <button class="tab-btn" onclick="switchTab('both')">Perbandingan</button>
-  </div>
-
-  <!-- NODE 1 SECTION -->
-  <div class="node-section" id="sec-node1">
-    <div class="section-header">
-      <span class="section-title" style="color:var(--node1)">▸ Node 1 — Area A</span>
-      <div class="section-line"></div>
-      <span id="sensor1-label" class="offline-badge">—</span>
-    </div>
-    <div class="grid">
-      <div class="card" id="n1-card-suhu">
-        <div class="card-header"><span class="card-label">Suhu</span><span class="card-icon">🌡️</span></div>
-        <div class="card-value" id="n1-suhu"><span class="shimmer"></span></div>
-        <div class="card-sub"><span class="status-dot"></span><span id="n1-suhu-sub">Menunggu data...</span></div>
+  <div class="node-dots">
+    <div class="node-dot-label">Node Status</div>
+    <div class="node-dot-row">
+      <div class="node-dot-item">
+        <span style="display:flex;align-items:center;gap:7px;">
+          <span class="ndot" id="sdot1"></span>
+          <span style="font-size:12px;color:var(--n1c);font-weight:600;">Node 1</span>
+        </span>
+        <span id="sdot1-ts" style="font-size:10px;color:var(--muted);">—</span>
       </div>
-      <div class="card" id="n1-card-kelembaban">
-        <div class="card-header"><span class="card-label">Kelembaban</span><span class="card-icon">💧</span></div>
-        <div class="card-value" id="n1-kelembaban"><span class="shimmer"></span></div>
-        <div class="card-sub"><span class="status-dot"></span><span id="n1-kelembaban-sub">Menunggu data...</span></div>
+      <div class="node-dot-item">
+        <span style="display:flex;align-items:center;gap:7px;">
+          <span class="ndot" id="sdot2"></span>
+          <span style="font-size:12px;color:var(--n2c);font-weight:600;">Node 2</span>
+        </span>
+        <span id="sdot2-ts" style="font-size:10px;color:var(--muted);">—</span>
       </div>
-      <div class="card" id="n1-card-mq">
-        <div class="card-header"><span class="card-label">MQ Value</span><span class="card-icon">💨</span></div>
-        <div class="card-value" id="n1-mq"><span class="shimmer"></span></div>
-        <div class="card-sub"><span class="status-dot"></span><span id="n1-mq-sub">Menunggu data...</span></div>
+      <div class="node-dot-item">
+        <span style="display:flex;align-items:center;gap:7px;">
+          <span class="ndot" id="sdot3"></span>
+          <span style="font-size:12px;color:var(--n3c);font-weight:600;">Node 3</span>
+        </span>
+        <span id="sdot3-ts" style="font-size:10px;color:var(--muted);">—</span>
       </div>
-      <div class="card" id="n1-card-udara">
-        <div class="card-header"><span class="card-label">Kualitas Udara</span><span class="card-icon">🌬️</span></div>
-        <div class="card-value" id="n1-udara"><span class="shimmer"></span></div>
-        <div class="card-sub"><span class="status-dot"></span><span id="n1-udara-sub">Menunggu data...</span></div>
-      </div>
-      <div class="card" id="n1-card-gerakan">
-        <div class="card-header"><span class="card-label">Jumlah Gerakan</span><span class="card-icon">🚶</span></div>
-        <div class="card-value" id="n1-gerakan"><span class="shimmer"></span></div>
-        <div class="card-sub"><span class="status-dot"></span><span id="n1-gerakan-sub">Menunggu data...</span></div>
-      </div>
-      <div class="card" id="n1-card-aktivitas">
-        <div class="card-header"><span class="card-label">Aktivitas</span><span class="card-icon">📊</span></div>
-        <div class="card-value" id="n1-aktivitas"><span class="shimmer"></span></div>
-        <div class="card-sub"><span class="status-dot"></span><span id="n1-aktivitas-sub">Menunggu data...</span></div>
+      <div class="node-dot-item">
+        <span style="display:flex;align-items:center;gap:7px;">
+          <span class="ndot" id="sdot4"></span>
+          <span style="font-size:12px;color:var(--n4c);font-weight:600;">Node 4</span>
+        </span>
+        <span id="sdot4-ts" style="font-size:10px;color:var(--muted);">—</span>
       </div>
     </div>
   </div>
+</nav>
 
-  <!-- NODE 2 SECTION -->
-  <div class="node-section hidden" id="sec-node2">
-    <div class="section-header">
-      <span class="section-title" style="color:var(--node2)">▸ Node 2 — Area B</span>
-      <div class="section-line"></div>
-      <span id="sensor2-label" class="offline-badge">MQ135</span>
+<!-- ==================== MAIN ==================== -->
+<main class="main">
+
+<!-- ===== PAGE: DASHBOARD ===== -->
+<div class="page active" id="page-dashboard">
+
+  <div class="page-header">
+    <h1><i data-lucide="layout-dashboard" style="width:22px;height:22px;color:var(--accent)"></i> Dashboard Monitoring</h1>
+    <p>Monitoring kantin terdistribusi · 4 Sensor Node · Realtime Firebase</p>
+  </div>
+
+  <!-- Alert container -->
+  <div class="alert-container" id="alert-container"></div>
+
+  <!-- Overview cards -->
+  <div class="section-title">Overview Sistem</div>
+  <div class="ov-grid">
+    <div class="ov-card">
+      <div class="ov-label">Node Aktif <i data-lucide="server" style="width:12px;height:12px;" class="ov-icon"></i></div>
+      <div class="ov-val" id="ov-active" style="color:var(--green)"><span class="shimmer" style="width:40px;height:28px"></span></div>
+      <div class="ov-sub">dari 4 node</div>
     </div>
-    <div class="grid">
-      <div class="card" id="n2-card-suhu">
-        <div class="card-header"><span class="card-label">Suhu</span><span class="card-icon">🌡️</span></div>
-        <div class="card-value" id="n2-suhu"><span class="shimmer"></span></div>
-        <div class="card-sub"><span class="status-dot"></span><span id="n2-suhu-sub">Menunggu data...</span></div>
-      </div>
-      <div class="card" id="n2-card-kelembaban">
-        <div class="card-header"><span class="card-label">Kelembaban</span><span class="card-icon">💧</span></div>
-        <div class="card-value" id="n2-kelembaban"><span class="shimmer"></span></div>
-        <div class="card-sub"><span class="status-dot"></span><span id="n2-kelembaban-sub">Menunggu data...</span></div>
-      </div>
-      <div class="card" id="n2-card-mq">
-        <div class="card-header"><span class="card-label">MQ Value</span><span class="card-icon">💨</span></div>
-        <div class="card-value" id="n2-mq"><span class="shimmer"></span></div>
-        <div class="card-sub"><span class="status-dot"></span><span id="n2-mq-sub">Menunggu data...</span></div>
-      </div>
-      <div class="card" id="n2-card-udara">
-        <div class="card-header"><span class="card-label">Kualitas Udara</span><span class="card-icon">🌬️</span></div>
-        <div class="card-value" id="n2-udara"><span class="shimmer"></span></div>
-        <div class="card-sub"><span class="status-dot"></span><span id="n2-udara-sub">Menunggu data...</span></div>
-      </div>
-      <div class="card" id="n2-card-gerakan">
-        <div class="card-header"><span class="card-label">Jumlah Gerakan</span><span class="card-icon">🚶</span></div>
-        <div class="card-value" id="n2-gerakan"><span class="shimmer"></span></div>
-        <div class="card-sub"><span class="status-dot"></span><span id="n2-gerakan-sub">Menunggu data...</span></div>
-      </div>
-      <div class="card" id="n2-card-aktivitas">
-        <div class="card-header"><span class="card-label">Aktivitas</span><span class="card-icon">📊</span></div>
-        <div class="card-value" id="n2-aktivitas"><span class="shimmer"></span></div>
-        <div class="card-sub"><span class="status-dot"></span><span id="n2-aktivitas-sub">Menunggu data...</span></div>
-      </div>
+    <div class="ov-card">
+      <div class="ov-label">Rata Suhu <i data-lucide="thermometer" style="width:12px;height:12px;" class="ov-icon"></i></div>
+      <div class="ov-val" id="ov-suhu" style="color:var(--accent)"><span class="shimmer" style="width:60px;height:28px"></span></div>
+      <div class="ov-sub">derajat Celsius</div>
+    </div>
+    <div class="ov-card">
+      <div class="ov-label">Rata Kelembaban <i data-lucide="droplets" style="width:12px;height:12px;" class="ov-icon"></i></div>
+      <div class="ov-val" id="ov-hum" style="color:var(--cyan)"><span class="shimmer" style="width:60px;height:28px"></span></div>
+      <div class="ov-sub">persen RH</div>
+    </div>
+    <div class="ov-card">
+      <div class="ov-label">Rata MQ135 <i data-lucide="wind" style="width:12px;height:12px;" class="ov-icon"></i></div>
+      <div class="ov-val" id="ov-mq" style="color:var(--purple)"><span class="shimmer" style="width:60px;height:28px"></span></div>
+      <div class="ov-sub">nilai sensor gas</div>
+    </div>
+    <div class="ov-card">
+      <div class="ov-label">Relay Aktif <i data-lucide="zap" style="width:12px;height:12px;" class="ov-icon"></i></div>
+      <div class="ov-val" id="ov-relay" style="color:var(--yellow)"><span class="shimmer" style="width:40px;height:28px"></span></div>
+      <div class="ov-sub">dari 4 relay</div>
     </div>
   </div>
 
-  <!-- COMPARISON SECTION -->
-  <div class="node-section hidden" id="sec-both">
-    <div class="section-header">
-      <span class="section-title">▸ Perbandingan Node 1 vs Node 2</span>
-      <div class="section-line"></div>
+  <!-- Node Cards -->
+  <div class="section-title">Status Node</div>
+  <div class="node-grid" id="node-grid">
+    <!-- Generated by JS -->
+  </div>
+
+  <!-- Charts -->
+  <div class="section-title">Grafik Realtime</div>
+  <div class="chart-grid">
+    <div class="chart-card">
+      <div class="chart-title">Suhu Semua Node</div>
+      <div class="chart-sub">°C · Update otomatis</div>
+      <div class="chart-wrap"><canvas id="chartSuhu"></canvas></div>
     </div>
-    <div class="compare-wrapper">
-      <table class="compare-table">
+    <div class="chart-card">
+      <div class="chart-title">MQ135 Semua Node</div>
+      <div class="chart-sub">Nilai gas · Update otomatis</div>
+      <div class="chart-wrap"><canvas id="chartMQ"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Log Table -->
+  <div class="section-title">Log Data Terbaru</div>
+  <div class="log-wrap">
+    <div class="log-head">
+      <h3>Histori Sensor</h3>
+      <span class="log-count" id="log-count">0 / 50</span>
+    </div>
+    <div class="log-table-wrap">
+      <table>
         <thead>
           <tr>
-            <th>Sensor</th>
-            <th class="node1-col">Node 1 — Area A</th>
-            <th class="node2-col">Node 2 — Area B</th>
+            <th>Timestamp</th>
+            <th>Node</th>
+            <th>Suhu</th>
+            <th>Kelembaban</th>
+            <th>MQ135</th>
+            <th>Kualitas Udara</th>
+            <th>Relay</th>
           </tr>
         </thead>
-        <tbody>
-          <tr>
-            <td><div class="row-label">🌡️ Suhu</div></td>
-            <td><span class="cell-value neutral" id="cmp-n1-suhu">—</span></td>
-            <td><span class="cell-value neutral" id="cmp-n2-suhu">—</span></td>
-          </tr>
-          <tr>
-            <td><div class="row-label">💧 Kelembaban</div></td>
-            <td><span class="cell-value neutral" id="cmp-n1-kelembaban">—</span></td>
-            <td><span class="cell-value neutral" id="cmp-n2-kelembaban">—</span></td>
-          </tr>
-          <tr>
-            <td><div class="row-label">💨 MQ Value</div></td>
-            <td><span class="cell-value neutral" id="cmp-n1-mq">—</span></td>
-            <td><span class="cell-value neutral" id="cmp-n2-mq">—</span></td>
-          </tr>
-          <tr>
-            <td><div class="row-label">🌬️ Kualitas Udara</div></td>
-            <td><span class="cell-value neutral" id="cmp-n1-udara">—</span></td>
-            <td><span class="cell-value neutral" id="cmp-n2-udara">—</span></td>
-          </tr>
-          <tr>
-            <td><div class="row-label">🚶 Gerakan</div></td>
-            <td><span class="cell-value neutral" id="cmp-n1-gerakan">—</span></td>
-            <td><span class="cell-value neutral" id="cmp-n2-gerakan">—</span></td>
-          </tr>
-          <tr>
-            <td><div class="row-label">📊 Aktivitas</div></td>
-            <td><span class="cell-value neutral" id="cmp-n1-aktivitas">—</span></td>
-            <td><span class="cell-value neutral" id="cmp-n2-aktivitas">—</span></td>
-          </tr>
-          <tr>
-            <td><div class="row-label">🕐 Timestamp</div></td>
-            <td><span class="cell-value neutral" id="cmp-n1-ts" style="font-size:11px">—</span></td>
-            <td><span class="cell-value neutral" id="cmp-n2-ts" style="font-size:11px">—</span></td>
-          </tr>
-        </tbody>
+        <tbody id="log-tbody"></tbody>
       </table>
     </div>
   </div>
 
-  <!-- FOOTER -->
-  <footer>
-    <div class="footer-ts">
-      <span>
-        <span style="color:var(--node1);font-family:'Space Mono',monospace;font-size:10px;font-weight:700;">NODE 1</span>
-        <span class="ts-val node1-ts" id="upd1">
-          <span class="connecting"><span class="connecting-dot"></span><span class="connecting-dot"></span><span class="connecting-dot"></span></span>
-        </span>
-      </span>
-      <span>
-        <span style="color:var(--node2);font-family:'Space Mono',monospace;font-size:10px;font-weight:700;">NODE 2</span>
-        <span class="ts-val node2-ts" id="upd2">
-          <span class="connecting"><span class="connecting-dot"></span><span class="connecting-dot"></span><span class="connecting-dot"></span></span>
-        </span>
-      </span>
+</div>
+
+<!-- ===== PAGE: ANALYTICS ===== -->
+<div class="page" id="page-analytics">
+
+  <div class="page-header">
+    <h1><i data-lucide="bar-chart-3" style="width:22px;height:22px;color:var(--purple)"></i> Analytics</h1>
+    <p>Analisis kualitas udara, heatmap, ranking, dan statistik harian semua node</p>
+  </div>
+
+  <!-- Heatmap -->
+  <div class="section-title">Heatmap Kualitas Udara</div>
+  <div class="heatmap-grid" id="heatmap-grid">
+    <!-- Generated by JS -->
+  </div>
+
+  <!-- Ranking -->
+  <div class="section-title">Ranking Kualitas Udara Node</div>
+  <div class="ranking-list" id="ranking-list">
+    <!-- Generated by JS -->
+  </div>
+
+  <!-- Analytics Charts -->
+  <div class="section-title">Grafik Analisis (dari Log)</div>
+  <div class="analytics-chart-grid">
+    <div class="chart-card">
+      <div class="chart-title">Distribusi MQ135 per Node</div>
+      <div class="chart-sub">Rata-rata dari log terkumpul</div>
+      <div class="chart-wrap"><canvas id="chartMQBar"></canvas></div>
     </div>
-    <div class="footer-right">crowdcontrolmonitoring · 2 Distributed Nodes</div>
-  </footer>
+    <div class="chart-card">
+      <div class="chart-title">Distribusi Suhu per Node</div>
+      <div class="chart-sub">Rata-rata dari log terkumpul</div>
+      <div class="chart-wrap"><canvas id="chartSuhuBar"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Tren Suhu (Timeline Log)</div>
+      <div class="chart-sub">Semua node · 50 data terakhir</div>
+      <div class="chart-wrap"><canvas id="chartSuhuLine"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Tren MQ135 (Timeline Log)</div>
+      <div class="chart-sub">Semua node · 50 data terakhir</div>
+      <div class="chart-wrap"><canvas id="chartMQLine"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Daily Stats -->
+  <div class="section-title">Statistik Harian (dari Log)</div>
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-title"><i data-lucide="thermometer" style="width:14px;height:14px;color:var(--accent)"></i> Statistik Suhu</div>
+      <div class="stat-row">
+        <span class="stat-k"><i data-lucide="arrow-up" style="width:11px;height:11px;color:var(--red)"></i> Maksimum</span>
+        <span class="stat-v" id="stat-suhu-max" style="color:var(--red)">—</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-k"><i data-lucide="arrow-down" style="width:11px;height:11px;color:var(--cyan)"></i> Minimum</span>
+        <span class="stat-v" id="stat-suhu-min" style="color:var(--cyan)">—</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-k"><i data-lucide="minus" style="width:11px;height:11px;color:var(--accent)"></i> Rata-rata</span>
+        <span class="stat-v" id="stat-suhu-avg" style="color:var(--accent)">—</span>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-title"><i data-lucide="wind" style="width:14px;height:14px;color:var(--purple)"></i> Statistik MQ135</div>
+      <div class="stat-row">
+        <span class="stat-k"><i data-lucide="arrow-up" style="width:11px;height:11px;color:var(--red)"></i> Maksimum</span>
+        <span class="stat-v" id="stat-mq-max" style="color:var(--red)">—</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-k"><i data-lucide="arrow-down" style="width:11px;height:11px;color:var(--cyan)"></i> Minimum</span>
+        <span class="stat-v" id="stat-mq-min" style="color:var(--cyan)">—</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-k"><i data-lucide="minus" style="width:11px;height:11px;color:var(--purple)"></i> Rata-rata</span>
+        <span class="stat-v" id="stat-mq-avg" style="color:var(--purple)">—</span>
+      </div>
+    </div>
+  </div>
 
 </div>
 
+<!-- ===== PAGE: TOPOLOGY ===== -->
+<div class="page" id="page-topology">
+
+  <div class="page-header">
+    <h1><i data-lucide="network" style="width:22px;height:22px;color:var(--cyan)"></i> Topology Jaringan</h1>
+    <p>Visualisasi arsitektur sistem terdistribusi · Semua node realtime</p>
+  </div>
+
+  <div class="section-title">Network Topology Map</div>
+  <div class="topo-canvas-wrap">
+    <svg class="topo-svg" id="topo-svg" viewBox="0 0 700 420" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L8,3 z" fill="rgba(255,255,255,0.2)"/>
+        </marker>
+        <filter id="glow-green"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <filter id="glow-red"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <filter id="glow-blue"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+
+      <!-- Lines: node to firebase -->
+      <line id="tline1" x1="130" y1="80"  x2="340" y2="210" stroke="rgba(79,142,247,0.3)"  stroke-width="1.5" stroke-dasharray="6,4"/>
+      <line id="tline2" x1="130" y1="180" x2="340" y2="210" stroke="rgba(167,139,250,0.3)" stroke-width="1.5" stroke-dasharray="6,4"/>
+      <line id="tline3" x1="130" y1="280" x2="340" y2="210" stroke="rgba(34,211,238,0.3)"  stroke-width="1.5" stroke-dasharray="6,4"/>
+      <line id="tline4" x1="130" y1="380" x2="340" y2="210" stroke="rgba(251,146,60,0.3)"  stroke-width="1.5" stroke-dasharray="6,4"/>
+      <!-- Firebase to Dashboard -->
+      <line x1="400" y1="210" x2="570" y2="210" stroke="rgba(255,255,255,0.15)" stroke-width="1.5" stroke-dasharray="6,4"/>
+
+      <!-- Node 1 -->
+      <g id="tnode1">
+        <rect x="30" y="52" width="100" height="56" rx="10" fill="rgba(79,142,247,0.12)" stroke="rgba(79,142,247,0.4)" stroke-width="1.5"/>
+        <circle cx="50" cy="68" r="5" fill="#4f8ef7" id="t1-dot"/>
+        <text x="62" y="72" fill="#4f8ef7" font-size="11" font-weight="bold" font-family="Poppins,sans-serif">Node 1</text>
+        <text id="t1-status" x="42" y="92" fill="#6b7a99" font-size="9" font-family="Poppins,sans-serif">Menghubungkan...</text>
+        <text id="t1-val" x="42" y="104" fill="rgba(255,255,255,0.4)" font-size="8" font-family="Poppins,sans-serif">—</text>
+      </g>
+
+      <!-- Node 2 -->
+      <g id="tnode2">
+        <rect x="30" y="152" width="100" height="56" rx="10" fill="rgba(167,139,250,0.12)" stroke="rgba(167,139,250,0.4)" stroke-width="1.5"/>
+        <circle cx="50" cy="168" r="5" fill="#a78bfa" id="t2-dot"/>
+        <text x="62" y="172" fill="#a78bfa" font-size="11" font-weight="bold" font-family="Poppins,sans-serif">Node 2</text>
+        <text id="t2-status" x="42" y="192" fill="#6b7a99" font-size="9" font-family="Poppins,sans-serif">Menghubungkan...</text>
+        <text id="t2-val" x="42" y="204" fill="rgba(255,255,255,0.4)" font-size="8" font-family="Poppins,sans-serif">—</text>
+      </g>
+
+      <!-- Node 3 -->
+      <g id="tnode3">
+        <rect x="30" y="252" width="100" height="56" rx="10" fill="rgba(34,211,238,0.1)" stroke="rgba(34,211,238,0.4)" stroke-width="1.5"/>
+        <circle cx="50" cy="268" r="5" fill="#22d3ee" id="t3-dot"/>
+        <text x="62" y="272" fill="#22d3ee" font-size="11" font-weight="bold" font-family="Poppins,sans-serif">Node 3</text>
+        <text id="t3-status" x="42" y="292" fill="#6b7a99" font-size="9" font-family="Poppins,sans-serif">Menghubungkan...</text>
+        <text id="t3-val" x="42" y="304" fill="rgba(255,255,255,0.4)" font-size="8" font-family="Poppins,sans-serif">—</text>
+      </g>
+
+      <!-- Node 4 -->
+      <g id="tnode4">
+        <rect x="30" y="352" width="100" height="56" rx="10" fill="rgba(251,146,60,0.1)" stroke="rgba(251,146,60,0.4)" stroke-width="1.5"/>
+        <circle cx="50" cy="368" r="5" fill="#fb923c" id="t4-dot"/>
+        <text x="62" y="372" fill="#fb923c" font-size="11" font-weight="bold" font-family="Poppins,sans-serif">Node 4</text>
+        <text id="t4-status" x="42" y="392" fill="#6b7a99" font-size="9" font-family="Poppins,sans-serif">Menghubungkan...</text>
+        <text id="t4-val" x="42" y="404" fill="rgba(255,255,255,0.4)" font-size="8" font-family="Poppins,sans-serif">—</text>
+      </g>
+
+      <!-- Firebase Hub -->
+      <rect x="280" y="165" width="120" height="90" rx="14" fill="rgba(245,158,11,0.1)" stroke="rgba(245,158,11,0.4)" stroke-width="1.5" filter="url(#glow-blue)"/>
+      <text x="340" y="196" text-anchor="middle" fill="#f59e0b" font-size="10" font-weight="bold" font-family="Poppins,sans-serif">🔥 Firebase</text>
+      <text x="340" y="212" text-anchor="middle" fill="rgba(255,255,255,0.5)" font-size="8" font-family="Poppins,sans-serif">Realtime Database</text>
+      <text x="340" y="226" text-anchor="middle" fill="rgba(245,158,11,0.6)" font-size="8" font-family="Poppins,sans-serif">asia-southeast1</text>
+      <text x="340" y="244" text-anchor="middle" fill="rgba(255,255,255,0.25)" font-size="7" font-family="Poppins,sans-serif">crowdcontrolmonitoring</text>
+
+      <!-- Dashboard -->
+      <rect x="560" y="170" width="110" height="80" rx="14" fill="rgba(79,142,247,0.1)" stroke="rgba(79,142,247,0.35)" stroke-width="1.5"/>
+      <text x="615" y="202" text-anchor="middle" fill="#4f8ef7" font-size="10" font-weight="bold" font-family="Poppins,sans-serif">📊 Dashboard</text>
+      <text x="615" y="218" text-anchor="middle" fill="rgba(255,255,255,0.4)" font-size="8" font-family="Poppins,sans-serif">Web Interface</text>
+      <text x="615" y="234" text-anchor="middle" fill="rgba(79,142,247,0.6)" font-size="8" font-family="Poppins,sans-serif">Realtime Update</text>
+
+      <!-- Animated data packets -->
+      <circle r="3" fill="#f59e0b" opacity="0.8">
+        <animateMotion dur="2s" repeatCount="indefinite" path="M130,80 L340,210"/>
+      </circle>
+      <circle r="3" fill="#a78bfa" opacity="0.8">
+        <animateMotion dur="2.4s" repeatCount="indefinite" path="M130,180 L340,210"/>
+      </circle>
+      <circle r="3" fill="#22d3ee" opacity="0.8">
+        <animateMotion dur="1.8s" repeatCount="indefinite" path="M130,280 L340,210"/>
+      </circle>
+      <circle r="3" fill="#fb923c" opacity="0.8">
+        <animateMotion dur="2.2s" repeatCount="indefinite" path="M130,380 L340,210"/>
+      </circle>
+      <circle r="3" fill="#4f8ef7" opacity="0.9">
+        <animateMotion dur="1.6s" repeatCount="indefinite" path="M400,210 L570,210"/>
+      </circle>
+
+      <!-- Labels -->
+      <text x="160" y="408" fill="rgba(255,255,255,0.2)" font-size="8" font-family="Poppins,sans-serif">ESP32 Nodes</text>
+      <text x="295" y="408" fill="rgba(255,255,255,0.2)" font-size="8" font-family="Poppins,sans-serif">Cloud</text>
+      <text x="565" y="408" fill="rgba(255,255,255,0.2)" font-size="8" font-family="Poppins,sans-serif">Client</text>
+    </svg>
+  </div>
+
+  <!-- Topo node stats -->
+  <div class="section-title" style="margin-top:20px">Detail Node</div>
+  <div class="topo-stats" id="topo-stats">
+    <!-- Generated by JS -->
+  </div>
+
+</div>
+
+</main>
+</div>
+
+<!-- ============================================================
+     SCRIPTS
+============================================================ -->
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { initializeApp }    from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-const firebaseConfig = {
-  apiKey: "AIzaSyBJLf6pJsrwB9CRj3DkSPiFrVWredqY6Jw",
-  authDomain: "crowdcontrolmonitoring.firebaseapp.com",
-  databaseURL: "https://crowdcontrolmonitoring-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "crowdcontrolmonitoring",
-  storageBucket: "crowdcontrolmonitoring.firebasestorage.app",
+/* ---- FIREBASE CONFIG ---- */
+const app = initializeApp({
+  apiKey:            "AIzaSyBJLf6pJsrwB9CRj3DkSPiFrVWredqY6Jw",
+  authDomain:        "crowdcontrolmonitoring.firebaseapp.com",
+  databaseURL:       "https://crowdcontrolmonitoring-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId:         "crowdcontrolmonitoring",
+  storageBucket:     "crowdcontrolmonitoring.firebasestorage.app",
   messagingSenderId: "34036819676",
-  appId: "1:34036819676:web:cde3667e3e0b065f5e7619",
-  measurementId: "G-L4ESV3K2RH"
-};
-
-const app = initializeApp(firebaseConfig);
+  appId:             "1:34036819676:web:cde3667e3e0b065f5e7619",
+  measurementId:     "G-L4ESV3K2RH"
+});
 const db = getDatabase(app);
 
-// ---- TAB SWITCHING ----
-let currentTab = 'node1';
+/* ---- CONSTANTS ---- */
+const NODES = [
+  { id:1, key:'node1', label:'Node 1', color:'#4f8ef7', area:'Area A' },
+  { id:2, key:'node2', label:'Node 2', color:'#a78bfa', area:'Area B' },
+  { id:3, key:'node3', label:'Node 3', color:'#22d3ee', area:'Area C' },
+  { id:4, key:'node4', label:'Node 4', color:'#fb923c', area:'Area D' },
+];
+const OFFLINE_TIMEOUT = 10 * 60 * 1000; // 10 minutes in ms
+const MAX_LOG = 50;
+const MAX_CHART_POINTS = 30;
+const NC = ['#4f8ef7','#a78bfa','#22d3ee','#fb923c'];
 
-window.switchTab = function(tab) {
-  currentTab = tab;
-  document.getElementById('sec-node1').classList.toggle('hidden', tab !== 'node1');
-  document.getElementById('sec-node2').classList.toggle('hidden', tab !== 'node2');
-  document.getElementById('sec-both').classList.toggle('hidden', tab !== 'both');
+/* ---- STATE ---- */
+const nodeData   = {};    // nodeKey -> latest data obj
+const logEntries = [];    // {ts, node, suhu, hum, mq, udara, relay}
+const chartBufs  = {};    // nodeKey -> {suhu:[], mq:[], labels:[]}
+NODES.forEach(n => {
+  chartBufs[n.key] = { suhu:[], mq:[], labels:[] };
+});
 
-  document.querySelectorAll('.tab-btn').forEach((b, i) => {
-    b.className = 'tab-btn';
-    if (['node1','node2','both'][i] === tab) {
-      b.classList.add(tab === 'node1' ? 'active-node1' : tab === 'node2' ? 'active-node2' : 'active-both');
+/* ---- CHARTS ---- */
+const chartCfgBase = (label, color) => ({
+  type:'line',
+  data:{ labels:[], datasets:[{
+    label, data:[], borderColor:color,
+    backgroundColor: color+'22', borderWidth:2,
+    pointRadius:2, pointHoverRadius:4,
+    tension:.35, fill:true
+  }]},
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    animation:{duration:400},
+    plugins:{legend:{display:false}},
+    scales:{
+      x:{ticks:{color:'#6b7a99',font:{size:9}},grid:{color:'rgba(255,255,255,0.04)'}},
+      y:{ticks:{color:'#6b7a99',font:{size:9}},grid:{color:'rgba(255,255,255,0.04)'}}
     }
-  });
-};
-
-// ---- HELPERS ----
-function getStatus(aktivitas, gerakan) {
-  if (!aktivitas) return 'neutral';
-  const a = aktivitas.toString().toLowerCase();
-  if (a.includes('ramai') || a.includes('padat')) return 'ramai';
-  if (a.includes('sedang') || a.includes('normal')) return 'sedang';
-  if (a.includes('sepi') || a.includes('kosong') || a.includes('rendah')) return 'sepi';
-  if (typeof gerakan === 'number') {
-    if (gerakan >= 20) return 'ramai';
-    if (gerakan >= 8) return 'sedang';
-    return 'sepi';
   }
-  return 'neutral';
-}
-
-function applyBanner(n, data) {
-  const status = getStatus(data.aktivitas, data.jumlah_gerakan);
-  const banner = document.getElementById('banner' + n);
-  banner.className = 'summary-card ' + (n === 1 ? 'node1-theme' : 'node2-theme') + ' ' + status;
-
-  const map = {
-    sepi:   { icon:'🟢', title:'Kantin Sepi',          desc:'Kondisi nyaman, tidak banyak pengunjung', pill:'Sepi' },
-    sedang: { icon:'🟡', title:'Kantin Sedang Ramai',  desc:'Pengunjung mulai meningkat', pill:'Sedang' },
-    ramai:  { icon:'🔴', title:'Kantin Sangat Ramai',  desc:'Kapasitas tinggi, harap bersabar', pill:'Ramai' },
-    neutral:{ icon:'❓', title:'Status Tidak Diketahui', desc:'Data aktivitas tidak valid', pill:'—' },
-  };
-  const s = map[status];
-  document.getElementById('icon' + n).textContent  = s.icon;
-  document.getElementById('title' + n).textContent = s.title;
-  document.getElementById('desc' + n).textContent  = s.desc;
-  document.getElementById('pill' + n).textContent  = s.pill;
-}
-
-function suhuStatus(v)      { return v >= 35 ? {s:'ramai',sub:'Suhu tinggi'} : v >= 29 ? {s:'sedang',sub:'Suhu normal'} : {s:'sepi',sub:'Suhu sejuk'}; }
-function kelembabanStatus(v){ return v >= 80 ? {s:'ramai',sub:'Kelembaban sangat tinggi'} : v >= 60 ? {s:'sedang',sub:'Kelembaban normal'} : {s:'sepi',sub:'Kelembaban rendah'}; }
-function mqStatus(v)        { return v >= 2700 ? {s:'ramai',sub:'Gas terdeteksi tinggi'} : v >= 2500 ? {s:'sedang',sub:'Gas terdeteksi sedang'} : {s:'sepi',sub:'Kadar gas aman'}; }
-function gerakanStatus(v)   { return v >= 20 ? {s:'ramai',sub:'Banyak pergerakan'} : v >= 8 ? {s:'sedang',sub:'Pergerakan sedang'} : {s:'sepi',sub:'Sedikit pergerakan'}; }
-
-function setCard(prefix, field, value, sub, status) {
-  const card = document.getElementById(prefix + '-card-' + field);
-  const valEl = document.getElementById(prefix + '-' + field);
-  const subEl = document.getElementById(prefix + '-' + field + '-sub');
-  card.className = 'card' + (status !== 'neutral' ? ' status-' + status : '');
-  valEl.textContent = value;
-  if (subEl) subEl.textContent = sub;
-}
-
-function setCmpCell(id, value, status) {
-  const el = document.getElementById(id);
-  el.textContent = value;
-  el.className = 'cell-value ' + (status || 'neutral');
-}
-
-// ---- DATA STATE ----
-const state = { node1: null, node2: null };
-
-function updateComparison() {
-  const d1 = state.node1, d2 = state.node2;
-
-  const fields = ['suhu','kelembaban','mq','udara','gerakan','aktivitas'];
-  fields.forEach(f => {
-    const v1 = d1 ? d1[f] : '—';
-    const v2 = d2 ? d2[f] : '—';
-    const s1 = getStatusForField(f, d1);
-    const s2 = getStatusForField(f, d2);
-    setCmpCell('cmp-n1-' + f, v1 !== undefined ? v1 : '—', s1);
-    setCmpCell('cmp-n2-' + f, v2 !== undefined ? v2 : '—', s2);
-  });
-
-  document.getElementById('cmp-n1-ts').textContent = d1 ? (d1.timestamp || '—') : '—';
-  document.getElementById('cmp-n2-ts').textContent = d2 ? (d2.timestamp || '—') : '—';
-}
-
-function getStatusForField(field, data) {
-  if (!data) return 'neutral';
-  if (field === 'suhu')       return suhuStatus(data.suhu).s;
-  if (field === 'kelembaban') return kelembabanStatus(data.kelembaban).s;
-  if (field === 'mq')         return mqStatus(data.mq_value).s;
-  if (field === 'gerakan')    return gerakanStatus(data.jumlah_gerakan).s;
-  if (field === 'udara' || field === 'aktivitas') return getStatus(data.aktivitas, data.jumlah_gerakan);
-  return 'neutral';
-}
-
-function renderNode(n, data) {
-  // summary banner
-  applyBanner(n, data);
-
-  const p = 'n' + n;
-  const globalStatus = getStatus(data.aktivitas, data.jumlah_gerakan);
-
-  const su = suhuStatus(data.suhu);
-  setCard(p, 'suhu', data.suhu + ' °C', su.sub, su.s);
-
-  const ke = kelembabanStatus(data.kelembaban);
-  setCard(p, 'kelembaban', data.kelembaban + ' %', ke.sub, ke.s);
-
-  const mq = mqStatus(data.mq_value);
-  setCard(p, 'mq', data.mq_value, mq.sub, mq.s);
-
-  setCard(p, 'udara', data.kualitas_udara, 'Indikator kualitas udara', globalStatus !== 'neutral' ? globalStatus : 'sepi');
-
-  const ge = gerakanStatus(data.jumlah_gerakan);
-  setCard(p, 'gerakan', data.jumlah_gerakan, ge.sub, ge.s);
-
-  setCard(p, 'aktivitas', data.aktivitas, 'Status keramaian kantin', globalStatus);
-
-  // sensor label
-  if (data.sensor_gas) {
-    document.getElementById('sensor' + n + '-label').textContent = 'Sensor: ' + data.sensor_gas;
-  }
-
-  // comparison table friendly format
-  state['node' + n] = {
-    suhu: data.suhu + ' °C',
-    kelembaban: data.kelembaban + ' %',
-    mq: data.mq_value,
-    udara: data.kualitas_udara,
-    gerakan: data.jumlah_gerakan,
-    aktivitas: data.aktivitas,
-    timestamp: data.timestamp || '—',
-    // raw for status
-    _suhu: data.suhu, _kelembaban: data.kelembaban, _mq: data.mq_value,
-    _gerakan: data.jumlah_gerakan, _aktivitas: data.aktivitas,
-  };
-  updateComparison();
-
-  document.getElementById('upd' + n).textContent =
-    new Date().toLocaleTimeString('id-ID', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
-}
-
-// ---- FIREBASE LISTENERS ----
-onValue(ref(db, '/kantin/node1/latest'), snap => {
-  const data = snap.val();
-  if (!data) return;
-  renderNode(1, data);
 });
 
-onValue(ref(db, '/kantin/node2/latest'), snap => {
+const multiLineCfg = (datasets) => ({
+  type:'line',
+  data:{ labels:[], datasets },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    animation:{duration:300},
+    plugins:{legend:{display:true, labels:{color:'#e8eaf6',font:{size:10},boxWidth:10,padding:8}}},
+    scales:{
+      x:{ticks:{color:'#6b7a99',font:{size:8}},grid:{color:'rgba(255,255,255,0.04)'}},
+      y:{ticks:{color:'#6b7a99',font:{size:9}},grid:{color:'rgba(255,255,255,0.04)'}}
+    }
+  }
+});
+
+const barCfg = (labels, datasets) => ({
+  type:'bar',
+  data:{ labels, datasets },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    animation:{duration:500},
+    plugins:{legend:{display:false}},
+    scales:{
+      x:{ticks:{color:'#6b7a99',font:{size:10}},grid:{color:'rgba(255,255,255,0.03)'}},
+      y:{ticks:{color:'#6b7a99',font:{size:9}},grid:{color:'rgba(255,255,255,0.04)'}}
+    }
+  }
+});
+
+// Realtime charts (suhu multi-line, mq multi-line)
+const suhuDs = NODES.map(n => ({
+  label: n.label,
+  data:[],
+  borderColor: n.color,
+  backgroundColor: n.color+'18',
+  borderWidth:2, pointRadius:1.5, tension:.35, fill:false
+}));
+const mqDs = NODES.map(n => ({
+  label: n.label,
+  data:[],
+  borderColor: n.color,
+  backgroundColor: n.color+'18',
+  borderWidth:2, pointRadius:1.5, tension:.35, fill:false
+}));
+
+const chartSuhu = new Chart(document.getElementById('chartSuhu'), multiLineCfg(suhuDs));
+const chartMQ   = new Chart(document.getElementById('chartMQ'),   multiLineCfg(mqDs));
+
+// Analytics charts (initialised empty, updated when log updates)
+let chartMQBar    = null;
+let chartSuhuBar  = null;
+let chartSuhuLine = null;
+let chartMQLine   = null;
+
+function initAnalyticsCharts() {
+  chartMQBar = new Chart(document.getElementById('chartMQBar'), {
+    type:'bar',
+    data:{ labels:NODES.map(n=>n.label), datasets:[{ data:[0,0,0,0],
+      backgroundColor: NC.map(c=>c+'55'), borderColor:NC, borderWidth:2, borderRadius:6
+    }]},
+    options:{ responsive:true, maintainAspectRatio:false, animation:{duration:600},
+      plugins:{legend:{display:false}},
+      scales:{x:{ticks:{color:'#6b7a99',font:{size:10}},grid:{color:'rgba(255,255,255,0.03)'}},
+              y:{ticks:{color:'#6b7a99',font:{size:9}},grid:{color:'rgba(255,255,255,0.04)'}}} }
+  });
+  chartSuhuBar = new Chart(document.getElementById('chartSuhuBar'), {
+    type:'bar',
+    data:{ labels:NODES.map(n=>n.label), datasets:[{ data:[0,0,0,0],
+      backgroundColor: NC.map(c=>c+'55'), borderColor:NC, borderWidth:2, borderRadius:6
+    }]},
+    options:{ responsive:true, maintainAspectRatio:false, animation:{duration:600},
+      plugins:{legend:{display:false}},
+      scales:{x:{ticks:{color:'#6b7a99',font:{size:10}},grid:{color:'rgba(255,255,255,0.03)'}},
+              y:{ticks:{color:'#6b7a99',font:{size:9}},grid:{color:'rgba(255,255,255,0.04)'}}} }
+  });
+
+  const mkLine = (id, field, label) => new Chart(document.getElementById(id), {
+    type:'line',
+    data:{ labels:[], datasets: NODES.map(n=>({
+      label:n.label, data:[], borderColor:n.color,
+      backgroundColor:n.color+'18', borderWidth:1.5, pointRadius:1, tension:.35, fill:false
+    }))},
+    options:{ responsive:true, maintainAspectRatio:false, animation:{duration:300},
+      plugins:{legend:{display:true,labels:{color:'#e8eaf6',font:{size:9},boxWidth:8,padding:6}}},
+      scales:{x:{ticks:{color:'#6b7a99',font:{size:8},maxTicksLimit:8},grid:{color:'rgba(255,255,255,0.04)'}},
+              y:{ticks:{color:'#6b7a99',font:{size:9}},grid:{color:'rgba(255,255,255,0.04)'}}} }
+  });
+
+  chartSuhuLine = mkLine('chartSuhuLine','suhu','Suhu');
+  chartMQLine   = mkLine('chartMQLine','mq','MQ135');
+}
+
+/* ---- HELPER FUNCTIONS ---- */
+function isOnline(data) {
+  if (!data) return false;
+  // Check numeric timestamp (ms) or Firebase timestamp string
+  const ts = data.timestamp;
+  if (!ts) return false;
+  let epoch = 0;
+  if (typeof ts === 'number') {
+    epoch = ts > 1e12 ? ts : ts * 1000;
+  } else {
+    epoch = new Date(ts).getTime();
+    if (isNaN(epoch)) return false;
+  }
+  return (Date.now() - epoch) < OFFLINE_TIMEOUT;
+}
+
+function fmtTs(data) {
+  if (!data || !data.timestamp) return '—';
+  const ts = data.timestamp;
+  let d;
+  if (typeof ts === 'number') {
+    d = new Date(ts > 1e12 ? ts : ts*1000);
+  } else {
+    d = new Date(ts);
+  }
+  if (isNaN(d)) return ts;
+  return d.toLocaleString('id-ID',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+
+function mqClass(v) {
+  if (v >= 3000) return 'danger';
+  if (v >= 2000) return 'warn';
+  return '';
+}
+
+function suhuClass(v) {
+  if (v >= 35) return 'danger';
+  if (v >= 30) return 'warn';
+  return '';
+}
+
+function mqQuality(v) {
+  if (v >= 3000) return { label:'Buruk', cls:'bad', emoji:'🔴' };
+  if (v >= 2000) return { label:'Sedang', cls:'mid', emoji:'🟡' };
+  return { label:'Baik', cls:'good', emoji:'🟢' };
+}
+
+function relayStatus(data) {
+  if (!data) return false;
+  const r = data.relay;
+  if (r === undefined || r === null) return false;
+  if (typeof r === 'boolean') return r;
+  const s = String(r).toLowerCase();
+  return s === 'on' || s === '1' || s === 'true';
+}
+
+function fmt(v, unit='', dec=1) {
+  if (v === null || v === undefined || v === '' ) return '—';
+  const n = parseFloat(v);
+  if (isNaN(n)) return String(v);
+  return n.toFixed(dec) + (unit ? ' ' + unit : '');
+}
+
+function shortTs() {
+  return new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+
+/* ---- BUILD NODE CARDS ---- */
+function buildNodeCards() {
+  const grid = document.getElementById('node-grid');
+  grid.innerHTML = '';
+  NODES.forEach(n => {
+    const div = document.createElement('div');
+    div.className = 'node-card';
+    div.id = 'nc-' + n.key;
+    div.style.setProperty('--nc', n.color);
+    div.innerHTML = `
+      <div class="nc-header">
+        <div class="nc-title">
+          <div>
+            <div class="nc-name" style="color:${n.color}">${n.label}</div>
+            <div class="nc-loc">${n.area} · ESP32 + DHT22 + MQ135</div>
+          </div>
+        </div>
+        <div class="nc-badge-wrap">
+          <div class="offline-badge" id="badge-${n.key}">
+            <span class="ob-dot"></span> OFFLINE
+          </div>
+        </div>
+      </div>
+      <div class="nc-body">
+        <div class="nc-metrics">
+          <div class="metric" id="mc-suhu-${n.key}">
+            <div class="m-label">Suhu</div>
+            <div class="m-val" id="mv-suhu-${n.key}">—</div>
+            <div class="m-sub">°C</div>
+          </div>
+          <div class="metric" id="mc-hum-${n.key}">
+            <div class="m-label">Kelembaban</div>
+            <div class="m-val" id="mv-hum-${n.key}">—</div>
+            <div class="m-sub">%RH</div>
+          </div>
+          <div class="metric" id="mc-mq-${n.key}">
+            <div class="m-label">MQ135</div>
+            <div class="m-val" id="mv-mq-${n.key}">—</div>
+            <div class="m-sub">nilai gas</div>
+          </div>
+        </div>
+        <div class="nc-bottom">
+          <div class="info-row">
+            <span class="ir-label">Kualitas Udara</span>
+            <span class="ir-val" id="iv-udara-${n.key}">—</span>
+          </div>
+          <div class="relay-indicator off" id="relay-ind-${n.key}">
+            <span class="relay-circle"></span>
+            <span class="relay-text" id="relay-txt-${n.key}">Relay Nonaktif</span>
+          </div>
+        </div>
+      </div>
+      <div class="nc-ts">
+        <i data-lucide="clock" style="width:11px;height:11px;flex-shrink:0"></i>
+        Update: <span id="nc-ts-${n.key}">—</span>
+      </div>
+    `;
+    grid.appendChild(div);
+  });
+}
+
+function buildTopoStats() {
+  const wrap = document.getElementById('topo-stats');
+  wrap.innerHTML = '';
+  NODES.forEach(n => {
+    const div = document.createElement('div');
+    div.className = 'topo-stat';
+    div.id = 'ts-' + n.key;
+    div.innerHTML = `
+      <div class="ts-label">${n.label}</div>
+      <div style="display:flex;align-items:center;margin-bottom:8px;">
+        <span class="ts-dot" id="tsdot-${n.key}" style="background:var(--muted)"></span>
+        <span id="ts-status-${n.key}" style="font-size:12px;font-weight:600;color:var(--muted)">Connecting...</span>
+      </div>
+      <div id="ts-suhu-${n.key}" class="ts-val" style="color:${n.color}">—</div>
+      <div style="font-size:10px;color:var(--muted)">Suhu · MQ: <span id="ts-mq-${n.key}">—</span></div>
+    `;
+    wrap.appendChild(div);
+  });
+}
+
+/* ---- UPDATE NODE UI ---- */
+function updateNodeUI(nodeKey, data) {
+  const online = isOnline(data);
+  const relay  = relayStatus(data);
+
+  // sidebar dot
+  const idx = NODES.findIndex(n=>n.key===nodeKey)+1;
+  const sdot = document.getElementById('sdot'+idx);
+  const sdotTs = document.getElementById('sdot'+idx+'-ts');
+  if(sdot) { sdot.className = 'ndot ' + (online?'online':'offline'); }
+  if(sdotTs) sdotTs.textContent = online ? 'Online' : 'Offline';
+
+  // topology
+  const tdot = document.getElementById('t'+idx+'-dot');
+  const tstatus = document.getElementById('t'+idx+'-status');
+  const tval    = document.getElementById('t'+idx+'-val');
+  if(tdot)    { tdot.setAttribute('fill', online ? '#22c55e' : '#ef4444'); }
+  if(tstatus) { tstatus.textContent = online ? 'ONLINE' : 'OFFLINE'; tstatus.setAttribute('fill', online?'#22c55e':'#ef4444'); }
+  if(tval)    { tval.textContent = data ? `${fmt(data.suhu,'',1)}°C / MQ:${data.mq_value??'—'}` : '—'; }
+
+  // topo stats
+  const tsdot    = document.getElementById('tsdot-'+nodeKey);
+  const tsStatus = document.getElementById('ts-status-'+nodeKey);
+  const tsSuhu   = document.getElementById('ts-suhu-'+nodeKey);
+  const tsMQ     = document.getElementById('ts-mq-'+nodeKey);
+  if(tsdot)    { tsdot.style.background = online ? '#22c55e' : '#ef4444'; if(online) tsdot.style.boxShadow='0 0 6px #22c55e'; else tsdot.style.boxShadow='none'; }
+  if(tsStatus) { tsStatus.textContent = online?'ONLINE':'OFFLINE'; tsStatus.style.color = online?'#22c55e':'#ef4444'; }
+  if(tsSuhu)   { tsSuhu.textContent = fmt(data?.suhu,'°C',1); }
+  if(tsMQ)     { tsMQ.textContent = data?.mq_value ?? '—'; }
+
+  // node card
+  const nc      = document.getElementById('nc-'+nodeKey);
+  const badge   = document.getElementById('badge-'+nodeKey);
+  if(!nc) return;
+
+  nc.className = 'node-card ' + (online?'online':'offline');
+
+  if(badge) {
+    badge.className = online ? 'online-badge' : 'offline-badge';
+    badge.innerHTML = `<span class="ob-dot"></span> ${online?'ONLINE':'OFFLINE'}`;
+  }
+
+  const suhu = parseFloat(data?.suhu);
+  const hum  = parseFloat(data?.kelembaban ?? data?.humidity);
+  const mq   = parseFloat(data?.mq_value ?? data?.mq135 ?? data?.mq);
+
+  const mcSuhu = document.getElementById('mc-suhu-'+nodeKey);
+  const mvSuhu = document.getElementById('mv-suhu-'+nodeKey);
+  const mcHum  = document.getElementById('mc-hum-'+nodeKey);
+  const mvHum  = document.getElementById('mv-hum-'+nodeKey);
+  const mcMQ   = document.getElementById('mc-mq-'+nodeKey);
+  const mvMQ   = document.getElementById('mv-mq-'+nodeKey);
+
+  if(mcSuhu) mcSuhu.className = 'metric ' + suhuClass(suhu);
+  if(mvSuhu) mvSuhu.textContent = isNaN(suhu) ? '—' : suhu.toFixed(1);
+  if(mcHum)  mcHum.className  = 'metric ' + (hum >= 80 ? 'warn' : '');
+  if(mvHum)  mvHum.textContent = isNaN(hum) ? '—' : hum.toFixed(1);
+  if(mcMQ)   mcMQ.className   = 'metric ' + mqClass(mq);
+  if(mvMQ)   mvMQ.textContent = isNaN(mq)  ? '—' : Math.round(mq);
+
+  const ivUdara = document.getElementById('iv-udara-'+nodeKey);
+  if(ivUdara) {
+    const kualitas = data?.kualitas_udara ?? data?.air_quality ?? '—';
+    const q = mqQuality(mq);
+    ivUdara.textContent = kualitas !== '—' ? kualitas : q.label;
+    ivUdara.style.color = q.cls === 'good' ? '#22c55e' : q.cls === 'mid' ? '#f59e0b' : '#ef4444';
+  }
+
+  // relay indicator
+  const relInd = document.getElementById('relay-ind-'+nodeKey);
+  const relTxt = document.getElementById('relay-txt-'+nodeKey);
+  if(relInd) relInd.className = 'relay-indicator ' + (relay ? 'on' : 'off');
+  if(relTxt) relTxt.textContent = relay ? 'Relay Aktif' : 'Relay Nonaktif';
+
+  // timestamp
+  const ncTs = document.getElementById('nc-ts-'+nodeKey);
+  if(ncTs) ncTs.textContent = fmtTs(data);
+}
+
+/* ---- CHART UPDATE ---- */
+const chartLabels = [];
+
+function pushChartPoint(nodeKey, suhu, mq) {
+  const buf = chartBufs[nodeKey];
+  const label = shortTs();
+  buf.suhu.push(suhu);
+  buf.mq.push(mq);
+  buf.labels.push(label);
+  if(buf.suhu.length > MAX_CHART_POINTS) { buf.suhu.shift(); buf.mq.shift(); buf.labels.shift(); }
+
+  // Use the most recent node's labels for both charts (aligned enough)
+  const idx = NODES.findIndex(n=>n.key===nodeKey);
+  const ds = chartSuhu.data.datasets[idx];
+  const dsM = chartMQ.data.datasets[idx];
+  ds.data = [...buf.suhu];
+  dsM.data = [...buf.mq];
+
+  // Sync labels from first node or whichever is longest
+  let maxLen = 0;
+  NODES.forEach((n,i) => { if(chartBufs[n.key].labels.length > maxLen) { maxLen = chartBufs[n.key].labels.length; chartSuhu.data.labels = [...chartBufs[n.key].labels]; chartMQ.data.labels = [...chartBufs[n.key].labels]; } });
+
+  chartSuhu.update('none');
+  chartMQ.update('none');
+}
+
+/* ---- OVERVIEW UPDATE ---- */
+function updateOverview() {
+  const all = NODES.map(n=>nodeData[n.key]).filter(Boolean);
+  const onlineNodes = NODES.filter(n=>isOnline(nodeData[n.key]));
+  const activeCount = onlineNodes.length;
+
+  const suhuVals = all.map(d=>parseFloat(d.suhu)).filter(v=>!isNaN(v));
+  const humVals  = all.map(d=>parseFloat(d.kelembaban??d.humidity)).filter(v=>!isNaN(v));
+  const mqVals   = all.map(d=>parseFloat(d.mq_value??d.mq135??d.mq)).filter(v=>!isNaN(v));
+  const relays   = all.filter(d=>relayStatus(d)).length;
+
+  const avg = arr => arr.length ? (arr.reduce((a,b)=>a+b,0)/arr.length) : null;
+
+  document.getElementById('ov-active').textContent = activeCount + ' / 4';
+  document.getElementById('ov-suhu').textContent   = avg(suhuVals)!==null ? avg(suhuVals).toFixed(1)+'°' : '—';
+  document.getElementById('ov-hum').textContent    = avg(humVals)!==null  ? avg(humVals).toFixed(1)+'%'  : '—';
+  document.getElementById('ov-mq').textContent     = avg(mqVals)!==null   ? Math.round(avg(mqVals))      : '—';
+  document.getElementById('ov-relay').textContent  = relays + ' / ' + all.length;
+}
+
+/* ---- ALERTS ---- */
+const alertedNodes = {};
+
+function checkAlerts(nodeKey, data) {
+  if (!data) return;
+  const msgs = [];
+  const suhu = parseFloat(data.suhu);
+  const mq   = parseFloat(data.mq_value ?? data.mq135 ?? data.mq);
+  const nLabel = NODES.find(n=>n.key===nodeKey)?.label ?? nodeKey;
+
+  if (!isNaN(suhu) && suhu > 35) msgs.push(`Suhu ${nLabel}: ${suhu.toFixed(1)}°C (melebihi 35°C)`);
+  if (!isNaN(mq)   && mq > 3000) msgs.push(`PERINGATAN: Kualitas udara buruk — ${nLabel} MQ135: ${Math.round(mq)}`);
+
+  if (msgs.length > 0) {
+    alertedNodes[nodeKey] = msgs;
+  } else {
+    delete alertedNodes[nodeKey];
+  }
+  renderAlerts();
+}
+
+function renderAlerts() {
+  const c = document.getElementById('alert-container');
+  const allMsgs = Object.values(alertedNodes).flat();
+  if (allMsgs.length === 0) { c.innerHTML = ''; return; }
+  c.innerHTML = allMsgs.map(m => `
+    <div class="alert-item">
+      <i data-lucide="alert-triangle" style="width:18px;height:18px;flex-shrink:0" class="ai"></i>
+      <div><p>${m}</p></div>
+    </div>
+  `).join('');
+  lucide.createIcons();
+}
+
+/* ---- LOG ---- */
+function addLog(nodeKey, data) {
+  if (!data) return;
+  const nLabel = NODES.find(n=>n.key===nodeKey)?.label ?? nodeKey;
+  logEntries.unshift({
+    ts:     fmtTs(data),
+    node:   nLabel,
+    nodeKey,
+    suhu:   parseFloat(data.suhu),
+    hum:    parseFloat(data.kelembaban ?? data.humidity),
+    mq:     parseFloat(data.mq_value ?? data.mq135 ?? data.mq),
+    udara:  data.kualitas_udara ?? data.air_quality ?? '—',
+    relay:  relayStatus(data),
+  });
+  if (logEntries.length > MAX_LOG) logEntries.pop();
+  renderLog();
+  updateAnalytics();
+}
+
+function renderLog() {
+  const tbody = document.getElementById('log-tbody');
+  const count = document.getElementById('log-count');
+  if (!tbody) return;
+  count.textContent = logEntries.length + ' / ' + MAX_LOG;
+  tbody.innerHTML = logEntries.map(e => {
+    const mq    = isNaN(e.mq)   ? '—' : Math.round(e.mq);
+    const suhu  = isNaN(e.suhu) ? '—' : e.suhu.toFixed(1)+'°C';
+    const hum   = isNaN(e.hum)  ? '—' : e.hum.toFixed(1)+'%';
+    const nc    = NODES.findIndex(n=>n.key===e.nodeKey)+1;
+    return `<tr>
+      <td style="color:var(--muted);font-size:11px;">${e.ts}</td>
+      <td><span class="td-node n${nc}">${e.node}</span></td>
+      <td class="${suhuClass(e.suhu)?'td-'+suhuClass(e.suhu):''}">${suhu}</td>
+      <td>${hum}</td>
+      <td class="${mqClass(e.mq)?'td-'+mqClass(e.mq):''}">${mq}</td>
+      <td>${e.udara}</td>
+      <td class="td-relay ${e.relay?'on':'off'}">${e.relay?'ON':'OFF'}</td>
+    </tr>`;
+  }).join('');
+}
+
+/* ---- ANALYTICS ---- */
+function updateAnalytics() {
+  if (!chartMQBar) return;
+
+  // Per-node averages from log
+  NODES.forEach((n, i) => {
+    const entries = logEntries.filter(e=>e.nodeKey===n.key);
+    const avgMQ   = entries.length ? entries.reduce((a,e)=>a+(isNaN(e.mq)?0:e.mq),0)/entries.filter(e=>!isNaN(e.mq)).length : 0;
+    const avgSuhu = entries.length ? entries.reduce((a,e)=>a+(isNaN(e.suhu)?0:e.suhu),0)/entries.filter(e=>!isNaN(e.suhu)).length : 0;
+    chartMQBar.data.datasets[0].data[i]   = isNaN(avgMQ)   ? 0 : Math.round(avgMQ);
+    chartSuhuBar.data.datasets[0].data[i] = isNaN(avgSuhu) ? 0 : parseFloat(avgSuhu.toFixed(1));
+  });
+  chartMQBar.update('none');
+  chartSuhuBar.update('none');
+
+  // Timeline charts (log order, reversed so oldest is left)
+  const ordered = [...logEntries].reverse();
+  const labels  = ordered.map(e=>e.ts.split(',')[1]?.trim()??e.ts);
+
+  chartSuhuLine.data.labels = labels;
+  chartMQLine.data.labels   = labels;
+  NODES.forEach((n,i) => {
+    chartSuhuLine.data.datasets[i].data = ordered.map(e=>e.nodeKey===n.key&&!isNaN(e.suhu)?e.suhu:null);
+    chartMQLine.data.datasets[i].data   = ordered.map(e=>e.nodeKey===n.key&&!isNaN(e.mq)?e.mq:null);
+  });
+  chartSuhuLine.update('none');
+  chartMQLine.update('none');
+
+  // Stats from log
+  const allSuhu = logEntries.map(e=>e.suhu).filter(v=>!isNaN(v));
+  const allMQ   = logEntries.map(e=>e.mq).filter(v=>!isNaN(v));
+  const avg = arr => arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : null;
+
+  if (allSuhu.length) {
+    document.getElementById('stat-suhu-max').textContent = Math.max(...allSuhu).toFixed(1)+'°C';
+    document.getElementById('stat-suhu-min').textContent = Math.min(...allSuhu).toFixed(1)+'°C';
+    document.getElementById('stat-suhu-avg').textContent = avg(allSuhu).toFixed(1)+'°C';
+  }
+  if (allMQ.length) {
+    document.getElementById('stat-mq-max').textContent = Math.round(Math.max(...allMQ));
+    document.getElementById('stat-mq-min').textContent = Math.round(Math.min(...allMQ));
+    document.getElementById('stat-mq-avg').textContent = Math.round(avg(allMQ));
+  }
+
+  // Heatmap
+  updateHeatmap();
+
+  // Ranking
+  updateRanking();
+}
+
+function updateHeatmap() {
+  const grid = document.getElementById('heatmap-grid');
+  if(!grid) return;
+  grid.innerHTML = '';
+
+  const nodeAvgMQ = NODES.map(n => {
+    const entries = logEntries.filter(e=>e.nodeKey===n.key&&!isNaN(e.mq));
+    const avg = entries.length ? entries.reduce((a,e)=>a+e.mq,0)/entries.length : (nodeData[n.key]?.mq_value??nodeData[n.key]?.mq??null);
+    return { node:n, avg: avg !== null ? parseFloat(avg) : null };
+  });
+
+  const maxMQ = Math.max(...nodeAvgMQ.filter(n=>n.avg!==null).map(n=>n.avg), 1);
+
+  nodeAvgMQ.forEach(({node, avg}) => {
+    const q = avg !== null ? mqQuality(avg) : {label:'N/A',cls:'',emoji:'❓'};
+    const pct = avg !== null ? Math.min(100, Math.round(avg/maxMQ*100)) : 0;
+    const barColor = q.cls==='good'?'#22c55e':q.cls==='mid'?'#f59e0b':'#ef4444';
+    const div = document.createElement('div');
+    div.className = 'heat-card ' + q.cls;
+    div.innerHTML = `
+      <div class="heat-emoji">${q.emoji}</div>
+      <div class="heat-node">${node.label}</div>
+      <div class="heat-status">${q.label}</div>
+      <div class="heat-mq">MQ135: ${avg!==null?Math.round(avg):'—'}</div>
+      <div class="heat-bar"><div class="heat-bar-fill" style="width:${pct}%;background:${barColor}"></div></div>
+    `;
+    grid.appendChild(div);
+  });
+}
+
+function updateRanking() {
+  const list = document.getElementById('ranking-list');
+  if(!list) return;
+
+  const nodeAvgMQ = NODES.map(n => {
+    const entries = logEntries.filter(e=>e.nodeKey===n.key&&!isNaN(e.mq));
+    const avg = entries.length ? entries.reduce((a,e)=>a+e.mq,0)/entries.length :
+                (nodeData[n.key] ? parseFloat(nodeData[n.key].mq_value??nodeData[n.key].mq??0) : 0);
+    return { node:n, avg: parseFloat(avg)||0 };
+  }).sort((a,b)=>a.avg-b.avg); // ascending: lower MQ = better air
+
+  const maxMQ = Math.max(...nodeAvgMQ.map(n=>n.avg),1);
+
+  list.innerHTML = nodeAvgMQ.map(({node, avg}, i) => {
+    const rank = i+1;
+    const q = mqQuality(avg);
+    const pct = Math.round(avg/maxMQ*100);
+    const barColor = q.cls==='good'?'#22c55e':q.cls==='mid'?'#f59e0b':'#ef4444';
+    const suffix = rank===1?'— Udara Terbaik':rank===nodeAvgMQ.length?'— Udara Terburuk':'';
+    return `
+      <div class="rank-item">
+        <div class="rank-num r${rank}">${rank}</div>
+        <div>
+          <div class="rank-name" style="color:${node.color}">${node.label}</div>
+          <div class="rank-sub">${q.emoji} ${q.label} ${suffix}</div>
+        </div>
+        <div style="flex:1">
+          <div class="rank-bar-bg"><div class="rank-bar-fill" style="width:${pct}%;background:${barColor}"></div></div>
+        </div>
+        <div class="rank-val" style="color:${barColor}">${Math.round(avg)}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+/* ---- FIREBASE LISTENERS ---- */
+function handleData(nodeKey, snap) {
   const data = snap.val();
   if (!data) return;
-  renderNode(2, data);
+  nodeData[nodeKey] = data;
+
+  const suhu = parseFloat(data.suhu);
+  const mq   = parseFloat(data.mq_value ?? data.mq135 ?? data.mq);
+
+  updateNodeUI(nodeKey, data);
+  updateOverview();
+  checkAlerts(nodeKey, data);
+  addLog(nodeKey, data);
+
+  if (!isNaN(suhu) && !isNaN(mq)) pushChartPoint(nodeKey, suhu, mq);
+
+  lucide.createIcons();
+}
+
+NODES.forEach(n => {
+  onValue(ref(db, `/kantin/${n.key}/latest`), snap => handleData(n.key, snap));
 });
+
+/* ---- PERIODIC ONLINE CHECK ---- */
+setInterval(() => {
+  NODES.forEach(n => {
+    if (nodeData[n.key]) updateNodeUI(n.key, nodeData[n.key]);
+  });
+  updateOverview();
+  lucide.createIcons();
+}, 30000);
+
+/* ---- INIT ---- */
+buildNodeCards();
+buildTopoStats();
+initAnalyticsCharts();
+lucide.createIcons();
+
+// Seed heatmap + ranking with empty state
+updateHeatmap();
+updateRanking();
+
 </script>
+
+<script>
+/* ---- NAVIGATION ---- */
+function navigate(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  document.getElementById('nav-' + page).classList.add('active');
+  closeSidebar();
+
+  // Init charts on first visit to analytics
+  if (page === 'analytics' && !window._analyticsInit) {
+    window._analyticsInit = true;
+  }
+
+  if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+function toggleSidebar() {
+  const s = document.getElementById('sidebar');
+  const o = document.getElementById('overlay');
+  s.classList.toggle('open');
+  o.classList.toggle('show');
+}
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('overlay').classList.remove('show');
+}
+
+// Handle URL hash routing
+function routeFromHash() {
+  const h = location.hash.replace('#','') || 'dashboard';
+  const valid = ['dashboard','analytics','topology'];
+  navigate(valid.includes(h) ? h : 'dashboard');
+}
+window.addEventListener('hashchange', routeFromHash);
+routeFromHash();
+</script>
+
 </body>
 </html>
