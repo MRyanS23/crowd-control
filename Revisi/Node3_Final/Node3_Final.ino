@@ -108,7 +108,7 @@ void setup()
 
   Serial.println();
   Serial.println("================================");
-  Serial.println("NODE 2 - MONITORING KANTIN");
+  Serial.println("NODE 3 - MONITORING KANTIN");
   Serial.println("================================");
 
   // ======================
